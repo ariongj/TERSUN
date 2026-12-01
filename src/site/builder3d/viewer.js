@@ -171,7 +171,7 @@ function bioclimatic(k) {
   const post = 0.15, beam = 0.24, top = h - beam;
   const wallMounted = o.mount === 'wall';
   const splitX = o.layout === 'double' || o.layout === 'modular' || w > 7;
-  const splitZ = o.layout === 'modular';
+  const splitZ = o.layout === 'modular' || o.layout === 'extend'; // 'extend': a second unit in front of the first
   const x0 = -w / 2, x1 = w / 2, z0 = -d / 2, z1 = d / 2;
 
   if (wallMounted) k.wall(w, h, z0);
@@ -204,6 +204,9 @@ function bioclimatic(k) {
       const m = new THREE.Mesh(geo, k.m.louvre);
       m.position.set((xa + xb) / 2, h - 0.07, za + pitch * (i + 0.5));
       m.castShadow = true; m.receiveShadow = true;
+      // where the blade ends up when the louvres are pulled back: stacked upright at the motor (back of the field)
+      m.userData.z = m.position.z;
+      m.userData.stack = za + 0.05 + i * 0.034;
       k.group.add(m);
       louvres.push(m);
     }
@@ -232,9 +235,15 @@ function bioclimatic(k) {
   const closures = [];
   sides.forEach((s) => closures.push(sideClosure(k, o.side, s, top)));
 
+  // angle 0–90°: the blades turn; 90–180: turned upright, they slide back and gather at the motor
   k.anim = (a) => {
-    const ang = THREE.MathUtils.degToRad(a.angle == null ? 30 : a.angle);
-    louvres.forEach((m) => { m.rotation.x = -ang; });
+    const deg = a.angle == null ? 30 : a.angle;
+    const ang = THREE.MathUtils.degToRad(Math.min(deg, 90));
+    const pull = THREE.MathUtils.clamp((deg - 90) / 90, 0, 1);
+    louvres.forEach((m) => {
+      m.rotation.x = -ang;
+      m.position.z = m.userData.z + (m.userData.stack - m.userData.z) * pull;
+    });
     closures.forEach((c) => c && c(a));
   };
 }
@@ -342,8 +351,9 @@ function glassRoofUnit(k, w, d, opt) {
   if (opt.wall) k.wall(w, hr, z0);
 
   // front posts and gutter
-  const nFront = opt.nFront || (w > 7 ? 3 : 2);
-  const fx = nFront === 3 ? [x0 + post / 2, 0, x1 - post / 2] : [x0 + post / 2, x1 - post / 2];
+  // one field per 3.5 m of width: 2 posts up to 3.5 m, 3 up to 7 m, 4 up to 10.5 m
+  const nFront = opt.nFront || Math.ceil(w / 3.5 - 1e-6) + 1;
+  const fx = Array.from({ length: nFront }, (_, i) => x0 + post / 2 + (i * (w - post)) / (nFront - 1));
   fx.forEach((x) => k.box(post, h - gutter, post, x, (h - gutter) / 2, z1 - post / 2));
   k.box(w, gutter, 0.16, 0, h - gutter / 2, z1 - 0.08);
   if (opt.rear) fx.forEach((x) => k.box(post, hr - 0.1, post, x, (hr - 0.1) / 2, z0 + post / 2));
@@ -372,7 +382,8 @@ function glassRoofUnit(k, w, d, opt) {
     }
   }
   for (let i = 0; i < bays; i++) {
-    const pane = new THREE.Mesh(new THREE.BoxGeometry(bw - 0.08, 0.017, len - 0.1), k.m.glass);
+    const tint = opt.glass || o.glass;
+    const pane = new THREE.Mesh(new THREE.BoxGeometry(bw - 0.08, 0.017, len - 0.1), tint === 'milky' ? k.m.glassMilky : tint === 'tinted' ? k.m.glassTinted : k.m.glass);
     pane.position.set(x0 + bw * (i + 0.5), 0.07, 0);
     pane.receiveShadow = true;
     roof.add(pane);
@@ -447,9 +458,10 @@ function glassRoof(k, withAwning) {
     place(() => glassRoofUnit(k, w, half, { wall: false, rear: true, awning: withAwning }), 0, half / 2);
     place(() => glassRoofUnit(k, w, half, { wall: false, rear: false, awning: withAwning }), 0, -half / 2, Math.PI);
   } else if (o.layout === 'l-shape') {
+    // freestanding with a corner: a second roof turned 90° continues from the left end, on its own posts
     const wing = Math.min(Math.max(2.5, w * 0.6), 4);
-    place(() => glassRoofUnit(k, w, d, { wall: true, rear: false, awning: withAwning }), 0, 0);
-    place(() => glassRoofUnit(k, wing, d, { wall: true, rear: false, awning: withAwning }), -w / 2 + d / 2, d / 2 + wing / 2, Math.PI / 2);
+    place(() => glassRoofUnit(k, w, d, { wall: false, rear: true, awning: withAwning }), 0, 0);
+    place(() => glassRoofUnit(k, wing, d, { wall: false, rear: true, awning: withAwning }), -w / 2 + d / 2, d / 2 + wing / 2, Math.PI / 2);
   } else {
     const free = o.layout === 'free';
     place(() => glassRoofUnit(k, w, d, { wall: !free, rear: free, awning: withAwning }), 0, 0);
@@ -464,7 +476,7 @@ function enclosure(k, w, h) {
   const D = TERRACE_DEPTH;
   const root = k.group, g = new THREE.Group();
   k.group = g;
-  glassRoofUnit(k, w + 0.24, D, { wall: true, rear: false, nFront: 2, h: h + 0.2, led: true });
+  glassRoofUnit(k, w + 0.24, D, { wall: true, rear: false, nFront: 2, h: h + 0.2, led: true, glass: 'clear' });
   k.group = root;
   g.position.z = -D / 2 + 0.12;
   root.add(g);
@@ -482,21 +494,32 @@ function guillotine(k) {
   k.box(side, h, depth, w / 2 - side / 2, h / 2, 0);
   k.box(w, topH, depth + 0.04, 0, h - topH / 2, 0);
   k.box(w, bot, depth, 0, bot / 2, 0);
-  const clear = h - topH - bot, ph = clear / 3;
-  const panes = [0, 1, 2].map((i) => {
+  // the height decides the panels (TERSUN brochure): 2 up to 2 m, 3 up to 3.2 m, the special system with 4 above.
+  // The bottom panel is fixed, and with 4 the top one too; the others slide down in front of the bottom one.
+  const n = o.h <= 200 ? 2 : o.h <= 320 ? 3 : 4;
+  const clear = h - topH - bot, ph = clear / n;
+  const insulated = o.glass !== 'safety';
+  const panes = Array.from({ length: n }, (_, i) => {
     const g = new THREE.Group();
-    g.add(new THREE.Mesh(new THREE.BoxGeometry(w - 2 * side, ph - 0.02, 0.012), k.m.glass));
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(w - 2 * side, 0.04, 0.03), k.m.frame);
+    if (insulated) {
+      // insulated glass: two sheets with a spacer between them
+      [-0.009, 0.009].forEach((z) => { const sheet = new THREE.Mesh(new THREE.BoxGeometry(w - 2 * side, ph - 0.03, 0.006), k.m.glass); sheet.position.z = z; g.add(sheet); });
+    } else g.add(new THREE.Mesh(new THREE.BoxGeometry(w - 2 * side, ph - 0.02, 0.012), k.m.glass));
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(w - 2 * side, 0.04, insulated ? 0.036 : 0.03), k.m.frame);
     rail.position.y = ph / 2 - 0.02; rail.castShadow = true; g.add(rail);
-    g.position.z = (1 - i) * 0.035;
+    g.position.z = ((n - 1) / 2 - i) * 0.035;
+    g.userData.fixed = i === 0 || (n === 4 && i === n - 1);
+    g.position.y = bot + i * ph + ph / 2;
     k.group.add(g);
     return g;
   });
+  const moving = panes.filter((g) => !g.userData.fixed);
   k.anim = (a) => {
     const open = a.open == null ? 0.35 : a.open;
-    panes.forEach((g, i) => {
-      const closedY = bot + (2 - i) * ph + ph / 2;
-      const stackY = bot + ph / 2 + i * 0.03;
+    moving.forEach((g, j) => {
+      const i = panes.indexOf(g);
+      const closedY = bot + i * ph + ph / 2;
+      const stackY = bot + ph / 2 + (j + 1) * 0.03;
       g.position.y = closedY + (stackY - closedY) * open;
     });
   };
@@ -534,10 +557,47 @@ function slide(k) {
   };
 }
 
+// A flat-roofed frame around the screen's opening for the ZIP context: bioclimatic louvres or a pergola cover.
+function frameRoof(k, w, h, louvred) {
+  const D = TERRACE_DEPTH, post = 0.15, beam = 0.22;
+  const root = k.group, g = new THREE.Group();
+  k.group = g;
+  const W = w + 2 * post, top = h + 0.02, z1 = 0, z0 = -D;
+  [[-W / 2 + post / 2, z1 - post / 2], [W / 2 - post / 2, z1 - post / 2], [-W / 2 + post / 2, z0 + post / 2], [W / 2 - post / 2, z0 + post / 2]]
+    .forEach(([x, z]) => k.box(post, top, post, x, top / 2, z));
+  k.box(W, beam, post, 0, top + beam / 2, z1 - post / 2);
+  k.box(W, beam, post, 0, top + beam / 2, z0 + post / 2);
+  k.box(post, beam, D, -W / 2 + post / 2, top + beam / 2, -D / 2);
+  k.box(post, beam, D, W / 2 - post / 2, top + beam / 2, -D / 2);
+  if (louvred) {
+    const n = Math.floor((D - 2 * post) / 0.2), geo = louvreGeometry(W - 2 * post - 0.01, 0.196, 0.03);
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.Mesh(geo, k.m.louvre);
+      m.position.set(0, top + beam - 0.07, z0 + post + 0.2 * (i + 0.5));
+      m.rotation.x = -0.5; m.castShadow = true; m.receiveShadow = true;
+      g.add(m);
+    }
+  } else {
+    k.box(W - 2 * post, 0.03, D - 2 * post, 0, top + beam - 0.03, -D / 2); // closed pergola cover
+  }
+  k.group = root;
+  root.add(g);
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(w + 1.2, 0.05, D + 0.5), k.m.stone);
+  slab.position.set(0, 0.025, -D / 2 + 0.25); slab.receiveShadow = true;
+  root.add(slab);
+}
+
 function zip(k) {
   const o = k.o;
   const w = o.w * CM, h = o.h * CM;
-  enclosure(k, w, h);
+  const mount = o.mount || 'glassroof';
+  if (mount === 'bioclimatic' || mount === 'pergola') frameRoof(k, w, h, mount === 'bioclimatic');
+  else if (mount === 'free') {
+    // stand-alone: the screen in its own frame (box and side profiles) on a terrace
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(w + 1.2, 0.05, 2.2), k.m.stone);
+    slab.position.set(0, 0.025, -0.8); slab.receiveShadow = true;
+    k.group.add(slab);
+  } else enclosure(k, w, h);
   const guide = 0.06, box = 0.14;
   k.box(guide, h - box, 0.12, -w / 2 + guide / 2, (h - box) / 2, 0);
   k.box(guide, h - box, 0.12, w / 2 - guide / 2, (h - box) / 2, 0);
@@ -727,6 +787,8 @@ export function createViewer(container, options) {
     frame: new THREE.MeshStandardMaterial({ color: '#383e42', metalness: 0, roughness: 0.46 }),
     louvre: new THREE.MeshStandardMaterial({ color: '#40464a', metalness: 0, roughness: 0.5 }),
     glass: new THREE.MeshPhongMaterial({ color: '#cfe3ea', transparent: true, opacity: 0.22, shininess: 140, specular: '#ffffff', envMap: cubes.day, reflectivity: 0.5, depthWrite: false, side: THREE.DoubleSide }),
+    glassMilky: new THREE.MeshPhongMaterial({ color: '#f4f4f1', transparent: true, opacity: 0.78, shininess: 60, specular: '#ffffff', envMap: cubes.day, reflectivity: 0.18, depthWrite: false, side: THREE.DoubleSide }),
+    glassTinted: new THREE.MeshPhongMaterial({ color: '#4c5257', transparent: true, opacity: 0.55, shininess: 140, specular: '#ffffff', envMap: cubes.day, reflectivity: 0.45, depthWrite: false, side: THREE.DoubleSide }),
     led: new THREE.MeshBasicMaterial({ color: '#fff3dc' }),
     wall: new THREE.MeshStandardMaterial({ color: '#efebe4', roughness: 0.92 }),
     window: new THREE.MeshStandardMaterial({ color: '#1c2328', roughness: 0.12 }),
@@ -1103,6 +1165,7 @@ export function createViewer(container, options) {
     mats.glass.envMap = cube; mats.water.envMap = cube;
     mats.glass.reflectivity = night ? 0.2 : 0.5;
     mats.glass.specular.set(night ? '#30343a' : '#ffffff');
+    [mats.glassMilky, mats.glassTinted].forEach((g) => { g.envMap = cube; g.specular.set(night ? '#30343a' : '#ffffff'); });
     // pool glows at night; the house is lit from inside; path lights come on
     mats.water.emissive.set(night ? '#2aa3bd' : '#000000');
     mats.water.emissiveIntensity = night ? 0.85 : 0;

@@ -13,7 +13,10 @@ export interface ViewerOptions {
   /** fabric colour (hex) for awning / ZIP */
   fabric?: string;
   layout?: string;
-  mount?: 'free' | 'wall';
+  /** bioclimatic: free / wall; ZIP: glassroof / bioclimatic / pergola / free (what it is mounted on) */
+  mount?: string;
+  /** glass roof: clear / milky / tinted; guillotine: insulated / safety */
+  glass?: string;
   side?: 'none' | 'zip' | 'guillotine' | 'slide' | 'panel';
   tracks?: number;
   led?: boolean;

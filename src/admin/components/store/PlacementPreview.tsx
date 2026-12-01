@@ -11,6 +11,7 @@ import { Accent } from '@/components/ui/misc';
 import { buttonClass } from '@/components/ui/Button';
 import { Logo } from '@/components/brand/Logo';
 import { cn, still } from '@/lib/utils';
+import { useSettings } from '@/store/hooks';
 import { FONT_PAIRS, storefrontVars, type FontPair } from './theme';
 import { objectPos, type PlacementX } from './placements';
 
@@ -260,13 +261,14 @@ function AnnouncementBody({ p, device, lang }: { p: PlacementX; device: Device; 
   const mobile = device === 'mobile';
   const msg = T(p.title, lang);
   const linkLabel = T(p.cta.label, lang);
+  const phone = useSettings().phone;
   return (
     <div className="h-full w-full bg-paper font-sans">
       <div className="bg-ink text-paper">
         <div className={cn('flex h-9 items-center justify-between gap-4 text-[12.5px]', mobile ? 'px-4' : 'px-8')}>
           {!mobile && (
             <span className="flex items-center gap-1.5 text-paper/75">
-              <Phone className="h-3.5 w-3.5" /> +383 44 000 000
+              <Phone className="h-3.5 w-3.5" /> {phone}
             </span>
           )}
           <p className={cn('flex-1 truncate text-center font-medium', !msg && 'opacity-50')}>

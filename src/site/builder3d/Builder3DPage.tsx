@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils';
 import { href } from '@/lib/paths';
 import { usePageTitle } from '@/site/layout/SiteLayout';
 import { createViewer, webglAvailable, type Viewer, type ViewerMode, type ViewerOptions, type ViewerView } from './viewer';
-import { FABRIC_COLORS, FRAME_COLORS, SYSTEMS, productFor, systemById, systemForProduct, type SystemDef } from './systems';
+import { FABRIC_COLORS, FRAME_COLORS, SYSTEMS, dimsOf, fitSize, guillotinePanels, productFor, systemById, systemForProduct, type SystemDef } from './systems';
 import { sizeOf } from '@/lib/imageSize';
 
 const D = defineDict({
@@ -36,6 +36,8 @@ const D = defineDict({
     inside: 'Innen',
     view: 'Ansicht',
     dims: 'Maße anzeigen',
+    panels: 'Glasflügel',
+    panelsNote: 'Bei dieser Höhe: {n} Glasflügel',
     rotate: 'Drehen',
     snapshot: 'Bild speichern',
     estimate: 'Richtpreis ab',
@@ -83,6 +85,8 @@ const D = defineDict({
     inside: 'Brenda',
     view: 'Pamja',
     dims: 'Shfaq masat',
+    panels: 'Xhama',
+    panelsNote: 'Në këtë lartësi: {n} xhama',
     rotate: 'Rrotullo',
     snapshot: 'Ruaj foton',
     estimate: 'Çmim orientues nga',
@@ -130,6 +134,8 @@ const D = defineDict({
     inside: 'Inside',
     view: 'View',
     dims: 'Show dimensions',
+    panels: 'Glass panels',
+    panelsNote: 'At this height: {n} glass panels',
     rotate: 'Rotate',
     snapshot: 'Save image',
     estimate: 'Guide price from',
@@ -173,10 +179,11 @@ function initialState(s: SystemDef): State {
   const values: Record<string, string | boolean> = {};
   for (const f of s.fields) values[f.key] = f.kind === 'toggle' ? true : f.choices[0].id;
   if (s.id === 'slide') values.tracks = '4';
+  const r = dimsOf(s, values);
   return {
-    w: s.dims.w[2],
-    d: s.dims.d?.[2] ?? 0,
-    h: s.dims.h[2],
+    w: r.w[2],
+    d: r.d?.[2] ?? 0,
+    h: r.h[2],
     color: FRAME_COLORS[0].id,
     fabric: FABRIC_COLORS[0].id,
     preview: s.preview.value,
@@ -190,7 +197,7 @@ function variantState(s: SystemDef, productId: string | null): State {
   const v = s.variants.find((x) => x.productId === productId);
   if (v?.values) Object.assign(st.values, v.values);
   if (v?.dims) Object.assign(st, v.dims);
-  return st;
+  return fitSize(s, st);
 }
 
 /** The configuration an address stands for: its code, else the product it was opened for, else the defaults. */
@@ -222,10 +229,11 @@ function decodeState(s: SystemDef, code: string | null): State | null {
       if (d === 0 || d === 1) values[f.key] = d === 1;
     } else if (f.choices[d]) values[f.key] = f.choices[d].id;
   });
+  const r = dimsOf(s, values);
   return {
-    w: snap(p[0], s.dims.w, base.w),
-    d: s.dims.d ? snap(p[1], s.dims.d, base.d) : 0,
-    h: snap(p[2], s.dims.h, base.h),
+    w: snap(p[0], r.w, base.w),
+    d: r.d ? snap(p[1], r.d, base.d) : 0,
+    h: snap(p[2], r.h, base.h),
     color: FRAME_COLORS[Number(p[3])]?.id ?? base.color,
     fabric: FABRIC_COLORS[Number(p[4])]?.id ?? base.fabric,
     preview: snap(p[5], [s.preview.min, s.preview.max, 0], base.preview, 1),
@@ -249,10 +257,11 @@ function viewerParams(s: SystemDef, st: State): { type: SystemDef['id']; o: View
   let type = s.id;
   switch (s.id) {
     case 'bioclimatic':
-      Object.assign(o, { layout: v.layout, mount: v.mount, side: v.side, led: !!v.led, angle: st.preview });
+      // the slider is the opening: up to 50 % the louvres turn (0–90°), above it they slide back to the motor (90–180)
+      Object.assign(o, { layout: v.layout, mount: v.mount, side: v.side, led: !!v.led, angle: st.preview <= 50 ? (st.preview / 50) * 90 : 90 + ((st.preview - 50) / 50) * 90 });
       break;
     case 'glassroof':
-      Object.assign(o, { layout: v.layout, led: !!v.led });
+      Object.assign(o, { layout: v.layout, glass: v.glass, led: !!v.led });
       if (st.preview > 0) {
         type = 'awning';
         o.extension = st.preview / 100;
@@ -266,10 +275,10 @@ function viewerParams(s: SystemDef, st: State): { type: SystemDef['id']; o: View
       Object.assign(o, { tracks: Number(v.tracks), open: st.preview / 100 });
       break;
     case 'zip':
-      Object.assign(o, { fabric: hexOf(FABRIC_COLORS, st.fabric), open: st.preview / 100 });
+      Object.assign(o, { fabric: hexOf(FABRIC_COLORS, st.fabric), open: st.preview / 100, mount: v.mount });
       break;
     case 'guillotine':
-      o.open = st.preview / 100;
+      Object.assign(o, { open: st.preview / 100, glass: v.glass });
       break;
   }
   return { type, o };
@@ -289,6 +298,7 @@ function estimate(base: number, s: SystemDef, st: State) {
     if (st.values.side && st.values.side !== 'none') p *= 1.45;
     if (st.values.layout === 'double') p *= 1.08;
     if (st.values.layout === 'modular') p *= 1.15;
+    if (st.values.layout === 'extend') p *= 1.08;
   }
   if (s.id === 'glassroof' && st.preview > 0) p += 2400;
   if (st.values.led) p += 390;
@@ -428,11 +438,13 @@ export default function Builder3DPage() {
   const set = (patch: Partial<State>) => setState((s) => ({ ...s, ...patch }));
   const setValue = (k: string, val: string | boolean) => {
     // (LEDs light up in every scene and at every time of day: switching them on keeps the scene the visitor chose)
-    setState((s) => ({ ...s, values: { ...s.values, [k]: val } }));
+    // another form can have other size limits: the size moves inside them
+    setState((s) => fitSize(system, { ...s, values: { ...s.values, [k]: val } }));
   };
   const reset = () => setState(withSensor(system, variantState(system, requested)));
 
   const wing = lWing(system, state);
+  const sizes = dimsOf(system, state.values);
   const areaText = `${num(Math.round(areaOf(system, state) / 1000) / 10, lang, 1)} m²`;
 
   const summary = useMemo(() => {
@@ -440,6 +452,7 @@ export default function Builder3DPage() {
     const rows: [string, string][] = [[t('system'), l(quoted && quoteProductId !== system.productId ? quoted.name : system.name)]];
     rows.push([t('size'), [state.w, system.dims.d ? state.d : null, state.h].filter(Boolean).join(' × ') + ' cm' + (wing ? ` + ${wing} × ${state.d} cm` : '')]);
     rows.push([t('area'), areaText]);
+    if (system.id === 'guillotine') rows.push([t('panels'), String(guillotinePanels(state.h))]);
     rows.push([t('frame'), `${l(FRAME_COLORS.find((c) => c.id === state.color)?.label)} (${state.color})`]);
     if (system.fabric || (system.id === 'glassroof' && state.preview > 0)) rows.push([t('fabric'), l(FABRIC_COLORS.find((c) => c.id === state.fabric)?.label)]);
     for (const f of system.fields) {
@@ -570,9 +583,12 @@ export default function Builder3DPage() {
             <section>
               <PanelLabel className="max-lg:hidden">{t('size')}</PanelLabel>
               <div className="space-y-2.5 lg:space-y-4">
-                <Range label={t('width')} value={state.w} range={system.dims.w} step={10} unit="cm" onChange={(w) => set({ w })} />
-                {system.dims.d && <Range label={t('depth')} value={state.d} range={system.dims.d} step={10} unit="cm" onChange={(d) => set({ d })} />}
-                <Range label={t('height')} value={state.h} range={system.dims.h} step={10} unit="cm" onChange={(h) => set({ h })} />
+                <Range label={t('width')} value={state.w} range={sizes.w} step={10} unit="cm" onChange={(w) => set({ w })} />
+                {sizes.d && <Range label={t('depth')} value={state.d} range={sizes.d} step={10} unit="cm" onChange={(d) => set({ d })} />}
+                <Range label={t('height')} value={state.h} range={sizes.h} step={10} unit="cm" onChange={(h) => set({ h })} />
+                {system.id === 'guillotine' && (
+                  <p className="text-[12.5px] text-paper/55">{t('panelsNote', { n: guillotinePanels(state.h) })}</p>
+                )}
               </div>
               <div className="mt-3 flex items-baseline justify-between text-[12.5px] text-paper/50 lg:mt-4">
                 <span>{t('area')}</span>

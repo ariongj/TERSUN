@@ -15,6 +15,9 @@ export type Field =
  */
 export type Variant = { productId: string; values?: Record<string, string>; dims?: { w?: number; d?: number; h?: number } };
 
+export type Span = [number, number];
+export type Dims = { w: [number, number, number]; d?: [number, number, number]; h: [number, number, number] };
+
 export interface SystemDef {
   id: SystemType;
   /** catalogue category + the base product (its price is the base of the estimate) */
@@ -24,7 +27,9 @@ export interface SystemDef {
   variants: Variant[];
   name: L10n;
   image: string;
-  dims: { w: [number, number, number]; d?: [number, number, number]; h: [number, number, number] };
+  dims: Dims;
+  /** the manufacturer's size limits of the chosen form, where they differ from `dims` (cm) */
+  limits?: (values: Record<string, string | boolean>) => { w?: Span; d?: Span; h?: Span };
   preview: { key: 'angle' | 'open' | 'extension'; label: L10n; min: number; max: number; value: number; unit: string };
   fabric?: boolean;
   fields: Field[];
@@ -55,18 +60,27 @@ export const SYSTEMS: SystemDef[] = [
     variants: [
       { productId: 'p-bio-free', values: { layout: 'standard', mount: 'free' } },
       { productId: 'p-bio-wall', values: { layout: 'standard', mount: 'wall' } },
-      { productId: 'p-bio-double', values: { layout: 'double' } },
-      { productId: 'p-bio-modular', values: { layout: 'modular' } },
+      { productId: 'p-bio-double', values: { layout: 'double' }, dims: { w: 900 } },
+      { productId: 'p-bio-modular', values: { layout: 'modular' }, dims: { w: 900, d: 700 } },
+      // a second unit in front of the first (wall-mounted with a freestanding module): two units, filed as the double
+      { productId: 'p-bio-double', values: { layout: 'extend' } },
     ],
     name: T('Bioklimatische Pergola', 'Sistemi Bioklimatik', 'Bioclimatic System'),
     image: '/images/cat/bioclimatic.webp',
-    dims: { w: [200, 1200, 450], d: [200, 800, 350], h: [220, 300, 260] },
-    preview: { key: 'angle', label: T('Lamellenwinkel', 'Këndi i lamelave', 'Louvre angle'), min: 0, max: 135, value: 35, unit: '°' },
+    // one unit 200–700 × 200–400 cm (TERSUN brochure); two or four units side by side and one behind the other
+    dims: { w: [200, 700, 450], d: [200, 400, 350], h: [220, 300, 260] },
+    limits: (v) => ({
+      w: v.layout === 'double' || v.layout === 'modular' ? [400, 1400] : undefined,
+      d: v.layout === 'modular' || v.layout === 'extend' ? [400, 800] : undefined,
+    }),
+    // 0–50 %: the louvres turn up to 90°, 50–100 %: they slide back and stack at the motor
+    preview: { key: 'angle', label: T('Öffnung der Lamellen', 'Hapja e lamelave', 'Louvre opening'), min: 0, max: 100, value: 30, unit: '%' },
     fields: [
       { key: 'layout', kind: 'choice', label: T('Ausführung', 'Versioni', 'Version'), choices: [
         { id: 'standard', label: T('Standard', 'Standard', 'Standard') },
         { id: 'double', label: T('Doppel', 'Dyshe', 'Double') },
         { id: 'modular', label: T('Modular', 'Modulare', 'Modular') },
+        { id: 'extend', label: T('Mit Zusatzmodul', 'Me modul shtesë', 'With extra module') },
       ] },
       { key: 'mount', kind: 'choice', label: T('Montage', 'Montimi', 'Mounting'), choices: [
         { id: 'free', label: T('Freistehend', 'E pavarur', 'Freestanding') },
@@ -91,18 +105,25 @@ export const SYSTEMS: SystemDef[] = [
       { productId: 'p-glass-free', values: { layout: 'free' } },
       { productId: 'p-glass-l', values: { layout: 'l-shape' } },
       // the double roof stands on its own posts: no product of its own, filed as the freestanding roof
-      { productId: 'p-glass-free', values: { layout: 'double' } },
+      { productId: 'p-glass-free', values: { layout: 'double' }, dims: { d: 600 } },
     ],
     name: T('Glasdach', 'Mbulojë Xhami', 'Glass Roof'),
     image: '/images/cat/glass-roof.webp',
-    dims: { w: [250, 1500, 500], d: [150, 400, 350], h: [200, 300, 240] },
+    // projection 100–400 cm; one field per 350 cm of width (2 posts to 350, 3 to 700, 4 to 1050)
+    dims: { w: [100, 1050, 500], d: [100, 400, 350], h: [200, 300, 240] },
+    limits: (v) => ({ d: v.layout === 'double' ? [200, 800] : undefined }),
     preview: { key: 'extension', label: T('Markise', 'Tenda', 'Awning'), min: 0, max: 100, value: 0, unit: '%' },
     fields: [
       { key: 'layout', kind: 'choice', label: T('Bauform', 'Forma', 'Configuration'), choices: [
-        { id: 'wall', label: T('Wand', 'Në mur', 'Wall') },
-        { id: 'free', label: T('Freistehend', 'Vetëqëndruese', 'Freestanding') },
-        { id: 'double', label: T('Doppel', 'Dyshe', 'Double') },
-        { id: 'l-shape', label: T('L-Form', 'Forma L', 'L-shape') },
+        { id: 'wall', label: T('Standard (Wand)', 'Standard (në mur)', 'Standard (wall)') },
+        { id: 'free', label: T('Freistehend', 'Vetëqëndrim', 'Freestanding') },
+        { id: 'l-shape', label: T('Freistehend mit Knick', 'Vetëqëndrim me thyerje', 'Freestanding with a corner') },
+        { id: 'double', label: T('Doppel mit Konstruktion', 'Dyshe me konstruksion', 'Double with frame') },
+      ] },
+      { key: 'glass', kind: 'choice', label: T('Glas', 'Xhami', 'Glass'), choices: [
+        { id: 'clear', label: T('Transparent', 'Transparent', 'Clear') },
+        { id: 'milky', label: T('Milchglas', 'Qumësht', 'Frosted') },
+        { id: 'tinted', label: T('Getönt', 'I errësuar', 'Tinted') },
       ] },
       led,
     ],
@@ -126,9 +147,15 @@ export const SYSTEMS: SystemDef[] = [
     variants: [{ productId: 'p-guillotine' }, { productId: 'p-guillotine-balcony', dims: { w: 300 } }],
     name: T('Guillotine Premium', 'Guillotine Premium', 'Guillotine Premium'),
     image: '/images/cat/guillotine.webp',
-    dims: { w: [100, 400, 350], h: [100, 400, 250] },
+    // width 100–340 cm; the height decides the panels: 2 up to 200 cm, 3 up to 320 cm, 4 (special system) up to 420 cm
+    dims: { w: [100, 340, 300], h: [150, 420, 250] },
     preview: { key: 'open', label: T('Öffnung', 'Hapja', 'Opening'), min: 0, max: 100, value: 35, unit: '%' },
-    fields: [],
+    fields: [
+      { key: 'glass', kind: 'choice', label: T('Glas', 'Xhami', 'Glass'), choices: [
+        { id: 'insulated', label: T('Isolierglas', 'Termopan', 'Insulated') },
+        { id: 'safety', label: T('Sicherheitsglas', 'Xham sigurie', 'Safety glass') },
+      ] },
+    ],
   },
   {
     id: 'slide',
@@ -147,15 +174,43 @@ export const SYSTEMS: SystemDef[] = [
     id: 'zip',
     categoryId: 'cat-zip',
     productId: 'p-zip',
-    variants: [{ productId: 'p-zip' }, { productId: 'p-zip-facade' }],
+    variants: [{ productId: 'p-zip' }, { productId: 'p-zip-facade', values: { mount: 'free' } }],
     name: T('ZIP-Screen', 'Perde Zip', 'ZIP Screen'),
     image: '/images/cat/zip.webp',
-    dims: { w: [80, 500, 300], h: [100, 350, 250] },
+    // width 100–450 cm, height 100–350 cm
+    dims: { w: [100, 450, 300], h: [100, 350, 250] },
     preview: { key: 'open', label: T('Hochgefahren', 'E ngritur', 'Raised'), min: 0, max: 100, value: 25, unit: '%' },
     fabric: true,
-    fields: [],
+    fields: [
+      { key: 'mount', kind: 'choice', label: T('Montage', 'Montimi', 'Mounting'), choices: [
+        { id: 'glassroof', label: T('Am Glasdach', 'Në mbulojë', 'On a glass roof') },
+        { id: 'bioclimatic', label: T('An der Bioclimatic', 'Në bioklimatike', 'On a bioclimatic') },
+        { id: 'pergola', label: T('An der Pergola', 'Në pergolë', 'On a pergola') },
+        { id: 'free', label: T('Separat', 'Veçmas', 'Stand-alone') },
+      ] },
+    ],
   },
 ];
+
+/** Guillotine: the number of glass panels the height takes (2 to 200 cm, 3 to 320 cm, 4 above). */
+export const guillotinePanels = (h: number) => (h <= 200 ? 2 : h <= 320 ? 3 : 4);
+
+/** The size sliders for a form: the system's ranges narrowed or widened by its limits, the default kept inside. */
+export function dimsOf(s: SystemDef, values: Record<string, string | boolean>): Dims {
+  const lim = s.limits?.(values) ?? {};
+  const fit = (r: [number, number, number], span?: Span): [number, number, number] => {
+    const [min, max] = span ?? [r[0], r[1]];
+    return [min, max, Math.min(max, Math.max(min, r[2]))];
+  };
+  return { w: fit(s.dims.w, lim.w), ...(s.dims.d ? { d: fit(s.dims.d, lim.d) } : {}), h: fit(s.dims.h, lim.h) };
+}
+
+/** Keep a size inside the limits of its form (after a change of form, or from an old address). */
+export function fitSize<T extends { w: number; d: number; h: number; values: Record<string, string | boolean> }>(s: SystemDef, st: T): T {
+  const r = dimsOf(s, st.values);
+  const c = (v: number, [min, max]: [number, number, number]) => Math.min(max, Math.max(min, v));
+  return { ...st, w: c(st.w, r.w), d: r.d ? c(st.d, r.d) : st.d, h: c(st.h, r.h) };
+}
 
 export const systemById = (id: string | null | undefined) => SYSTEMS.find((s) => s.id === id);
 export const systemForCategory = (categoryId: string) => SYSTEMS.find((s) => s.categoryId === categoryId);

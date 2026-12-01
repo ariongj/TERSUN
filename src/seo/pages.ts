@@ -64,6 +64,29 @@ export function seoPages(site: { origin: string; base: string; now?: Date }): Se
     itemListElement: [['Ballina', '/'] as [string, string], ...items].map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: url(path) })),
   });
 
+  /** The showroom, from the settings: only what TERSUN has confirmed (phone, hours, map pin). */
+  function localBusiness() {
+    const st = db.settings;
+    if (!st.phone || !st.geo) return [];
+    return [{
+      '@context': 'https://schema.org',
+      '@type': 'HomeAndConstructionBusiness',
+      '@id': url('/') + '#business',
+      name: brand,
+      url: url('/'),
+      image: ogDefault,
+      logo: abs('/favicon.svg'),
+      telephone: st.phone.replace(/\s/g, ''),
+      parentOrganization: { '@id': org['@id'] },
+      address: { '@type': 'PostalAddress', addressCountry: 'XK' },
+      geo: { '@type': 'GeoCoordinates', latitude: st.geo.lat, longitude: st.geo.lng },
+      hasMap: st.mapUrl,
+      ...(st.openingHours?.length
+        ? { openingHoursSpecification: st.openingHours.map((o) => ({ '@type': 'OpeningHoursSpecification', dayOfWeek: o.days, opens: o.opens, closes: o.closes })) }
+        : {}),
+    }];
+  }
+
   const pages: SeoPage[] = [];
   const add = (p: SeoPage) => pages.push(p);
 
@@ -79,6 +102,7 @@ export function seoPages(site: { origin: string; base: string; now?: Date }): Se
     jsonld: [
       { '@context': 'https://schema.org', ...org },
       { '@context': 'https://schema.org', '@type': 'WebSite', '@id': url('/') + '#website', name: brand, url: url('/'), inLanguage: 'sq', publisher: { '@id': org['@id'] } },
+      ...localBusiness(),
     ],
   });
 

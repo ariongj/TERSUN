@@ -383,6 +383,10 @@ export interface Settings {
   address: string;
   city: string;
   mapUrl: string;
+  /** showroom pin (Google Maps), for the local-business data search engines read */
+  geo?: { lat: number; lng: number };
+  /** opening days and hours in schema.org form, e.g. { days: ['Monday', …], opens: '08:00', closes: '17:00' } */
+  openingHours?: { days: string[]; opens: string; closes: string }[];
   hours: L10n;
   pib: string;
   pdv: string;
