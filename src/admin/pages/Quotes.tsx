@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { ArrowUpRight, FileText, Info, Plus } from 'lucide-react';
+import { ArrowUpRight, Box, FileText, Info, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/misc';
 import { PageHeader, SearchInput, Table, Td, Th, Tr } from '@/admin/components/kit';
@@ -9,19 +9,24 @@ import { matches, useNow } from '@/admin/components/crm/shared';
 import { cx } from '@/admin/components/contacts/i18n';
 import { AssigneeLabel, FilterSelect, QuoteStatusLabel, useNoPermText } from '@/admin/components/contacts/atoms';
 import { QuoteEditor } from '@/admin/components/contacts/QuoteEditor';
-import { daysLeft, quoteOwners, quoteState, quoteTotals, type QuoteState } from '@/admin/components/contacts/model';
+import { daysLeft, quoteOwners, quoteState, quoteTotals, seesAllQuotes, type QuoteState } from '@/admin/components/contacts/model';
 import { defineDict, useDict, useLang } from '@/i18n';
 import { useDb } from '@/store/db';
-import { useCan, useSettings } from '@/store/hooks';
+import { useUi } from '@/store/ui';
+import { useCan, useCurrentStaff, useSettings } from '@/store/hooks';
 import { date, money, moneyCompact } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 const T = defineDict({
   de: {
-    desc: 'Individuelle Preisangebote für Geschäftskunden — mit Gültigkeit, Konditionen und Versionen.',
-    note: 'Ein B2B-Angebot ist ein persönlicher Preisvorschlag für einen Kunden (Versand, Annahme und Umwandlung in eine Bestellung sind separate Schritte). Werbekampagnen auf der Startseite finden Sie im Modul',
+    desc: 'Individuelle Angebote für Kunden — in 3D konfiguriert oder frei erstellt, mit Freigabe, Gültigkeit und Versionen.',
+    note: 'Ein Angebot ist ein persönlicher Preisvorschlag für einen Kunden (Versand, Annahme und Umwandlung in eine Bestellung sind separate Schritte). Werbekampagnen auf der Startseite finden Sie im Modul',
     promoLink: 'Wachstum → Angebote',
     newQuote: 'Neues Angebot',
+    new3d: 'In 3D konfigurieren',
+    k_pending: 'Wartet auf Freigabe',
+    k_pendingSub: '{n} Angebote zur Prüfung',
+    mine: 'Sie sehen Ihre eigenen Angebote. Das Management gibt sie frei, bevor sie an den Kunden gehen.',
     tab_all: 'Alle',
     searchPh: 'Nach Nummer, Firma oder Kontakt suchen…',
     owner: 'Verantwortlich',
@@ -45,15 +50,19 @@ const T = defineDict({
     k_rateSub: 'der beantworteten Angebote',
     emptyTitle: 'Keine Angebote für diese Filter',
     emptyText: 'Ändern Sie den Tab oder die Suche.',
-    noneTitle: 'Noch keine B2B-Angebote',
+    noneTitle: 'Noch keine Angebote',
     noneText: 'Erstellen Sie ein Angebot aus einer Anfrage oder von Grund auf — mit Katalog- oder freien Positionen.',
     count: '{n} Angebote',
   },
   sq: {
-    desc: 'Oferta individuale çmimi për klientë biznesi — me afat vlefshmërie, kushte dhe versione.',
-    note: 'Oferta B2B është propozim çmimi për një klient të vetëm (dërgimi, pranimi dhe konvertimi në porosi janë veprime të veçanta). Fushatat promocionale që shfaqen në homepage menaxhohen te',
+    desc: 'Oferta individuale për klientë — të konfiguruara në 3D ose të lira, me miratim, afat vlefshmërie dhe versione.',
+    note: 'Oferta është propozim çmimi për një klient të vetëm (dërgimi, pranimi dhe konvertimi në porosi janë veprime të veçanta). Fushatat promocionale që shfaqen në homepage menaxhohen te',
     promoLink: 'Rritja → Ofertat',
     newQuote: 'Ofertë e re',
+    new3d: 'Konfiguro në 3D',
+    k_pending: 'Në pritje të miratimit',
+    k_pendingSub: '{n} oferta për shqyrtim',
+    mine: 'Shihni ofertat tuaja. Menaxhmenti i miraton para se t’i dërgohen klientit.',
     tab_all: 'Të gjitha',
     searchPh: 'Kërko sipas numrit, kompanisë ose kontaktit…',
     owner: 'Përgjegjësi',
@@ -77,15 +86,19 @@ const T = defineDict({
     k_rateSub: 'nga ofertat me përgjigje',
     emptyTitle: 'Asnjë ofertë për këta filtra',
     emptyText: 'Ndryshoni skedën ose kërkimin.',
-    noneTitle: 'Ende nuk ka oferta B2B',
+    noneTitle: 'Ende nuk ka oferta',
     noneText: 'Krijoni një ofertë nga një kërkesë ose nga e para — linja nga katalogu ose linja të lira.',
     count: '{n} oferta',
   },
   en: {
-    desc: 'Individual price proposals for business customers — with validity, terms and versions.',
-    note: 'A B2B quote is a personal price proposal for one customer (sending, acceptance and conversion to an order are separate actions). Promotional campaigns shown on the homepage live in',
+    desc: 'Individual quotes for clients — configured in 3D or written freely, with approval, validity and versions.',
+    note: 'A quote is a personal price proposal for one customer (sending, acceptance and conversion to an order are separate actions). Promotional campaigns shown on the homepage live in',
     promoLink: 'Growth → Offers',
     newQuote: 'New quote',
+    new3d: 'Configure in 3D',
+    k_pending: 'Awaiting approval',
+    k_pendingSub: '{n} quotes to review',
+    mine: 'You see your own quotes. Management approves them before they go to the client.',
     tab_all: 'All',
     searchPh: 'Search by number, company or contact…',
     owner: 'Owner',
@@ -109,14 +122,14 @@ const T = defineDict({
     k_rateSub: 'of quotes with a reply',
     emptyTitle: 'No quotes match these filters',
     emptyText: 'Change the tab or the search.',
-    noneTitle: 'No B2B quotes yet',
+    noneTitle: 'No quotes yet',
     noneText: 'Create a quote from a request or from scratch — catalogue lines or custom lines.',
     count: '{n} quotes',
   },
 });
 
 type Tab = 'all' | Exclude<QuoteState, 'expired'>;
-const TABS: Tab[] = ['all', 'draft', 'sent', 'accepted', 'declined', 'converted'];
+const TABS: Tab[] = ['all', 'draft', 'pending', 'approved', 'sent', 'accepted', 'declined', 'converted'];
 
 export default function Quotes() {
   const [params] = useSearchParams();
@@ -135,8 +148,13 @@ function QuoteList() {
   const noPerm = useNoPermText();
   const now = useNow();
   const settings = useSettings();
-  const quotes = useDb((s) => s.quotes);
+  const all = useDb((s) => s.quotes);
   const staff = useDb((s) => s.staff);
+  const me = useCurrentStaff();
+  const role = useUi((s) => s.adminRole);
+  // a sales agent works on their own offers; management sees everyone's
+  const everyone = seesAllQuotes(role);
+  const quotes = useMemo(() => (everyone ? all : all.filter((x) => !x.owner || x.owner === me?.id)), [all, everyone, me]);
   const [tab, setTab] = useState<Tab>('all');
   const [q, setQ] = useState('');
   const [owner, setOwner] = useState('all');
@@ -158,7 +176,10 @@ function QuoteList() {
     const won = rows.filter((r) => r.state === 'accepted' || r.state === 'converted');
     const lost = rows.filter((r) => r.state === 'declined');
     const decided = won.length + lost.length;
+    const pending = rows.filter((r) => r.state === 'pending');
     return {
+      pendingValue: pending.reduce((s, r) => s + r.total, 0),
+      pending: pending.length,
       openValue: open.reduce((s, r) => s + r.total, 0),
       open: open.length,
       wonValue: won.reduce((s, r) => s + r.total, 0),
@@ -172,22 +193,31 @@ function QuoteList() {
   return (
     <div className="animate-fade-in">
       <PageHeader
-        breadcrumbs={[{ label: ta('nav_contacts'), to: '/admin/kontakti' }, ta('nav_quotes')]}
+        breadcrumbs={[ta('nav_sales'), ta('nav_quotes')]}
         title={ta('nav_quotes')}
         description={t('desc')}
         actions={
-          <span title={canCreate ? undefined : noPerm}>
-            <Button variant="primary" shape="rounded" size="sm" icon={<Plus className="h-4 w-4" />} disabled={!canCreate} onClick={() => navigate('/admin/kontakti/ponude?id=new')}>
+          <span title={canCreate ? undefined : noPerm} className="flex flex-wrap gap-2">
+            <Button variant="outline" shape="rounded" size="sm" icon={<Plus className="h-4 w-4" />} disabled={!canCreate} onClick={() => navigate('/admin/kontakti/ponude?id=new')}>
               {t('newQuote')}
+            </Button>
+            <Button variant="primary" shape="rounded" size="sm" icon={<Box className="h-4 w-4" />} disabled={!canCreate} onClick={() => navigate('/admin/shitje/konfigurator')}>
+              {t('new3d')}
             </Button>
           </span>
         }
       />
 
-      <div className="mb-4 grid grid-cols-2 gap-2.5 lg:grid-cols-3 lg:gap-3">
+      {!everyone && (
+        <p className="mb-4 flex items-start gap-2 rounded-xl border border-line bg-white px-4 py-3 text-[13px] text-ink-soft">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted" /> {t('mine')}
+        </p>
+      )}
+      <div className="mb-4 grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3">
+        <Kpi label={t('k_pending')} value={moneyCompact(kpi.pendingValue, lang)} sub={t('k_pendingSub', { n: kpi.pending })} />
         <Kpi label={t('k_open')} value={moneyCompact(kpi.openValue, lang)} sub={t('k_openSub', { n: kpi.open })} />
         <Kpi label={t('k_won')} value={moneyCompact(kpi.wonValue, lang)} sub={t('k_wonSub', { n: kpi.won })} />
-        <Kpi label={t('k_rate')} value={kpi.rate == null ? '—' : `${kpi.rate}%`} sub={t('k_rateSub')} className="max-lg:col-span-2" />
+        <Kpi label={t('k_rate')} value={kpi.rate == null ? '—' : `${kpi.rate}%`} sub={t('k_rateSub')} />
       </div>
 
       <section className="overflow-hidden rounded-xl border border-line/80 bg-white shadow-[0_1px_2px_rgb(0_0_0/0.04)]">
@@ -207,14 +237,16 @@ function QuoteList() {
         </div>
         <div className="grid gap-2 border-b border-line/70 p-3 sm:flex sm:items-center sm:p-4">
           <SearchInput value={q} onChange={setQ} placeholder={t('searchPh')} className="sm:flex-1 [&_input]:h-9" />
-          <FilterSelect label={t('owner')} value={owner} onChange={(e) => setOwner(e.target.value)} active={owner !== 'all'}>
-            <option value="all">{t('everyone')}</option>
-            {owners.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name}
-              </option>
-            ))}
-          </FilterSelect>
+          {everyone && (
+            <FilterSelect label={t('owner')} value={owner} onChange={(e) => setOwner(e.target.value)} active={owner !== 'all'}>
+              <option value="all">{t('everyone')}</option>
+              {owners.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </FilterSelect>
+          )}
         </div>
 
         {quotes.length === 0 ? (
@@ -238,7 +270,7 @@ function QuoteList() {
               <tbody>
                 {list.map(({ x, state, total, owner: o }) => {
                   const left = daysLeft(x.validUntil, now);
-                  const live = state === 'sent' || state === 'draft';
+                  const live = state === 'sent' || state === 'draft' || state === 'pending' || state === 'approved';
                   return (
                     <Tr key={x.id} onClick={() => navigate(`/admin/kontakti/ponude?id=${x.id}`)}>
                       <Td className="whitespace-nowrap">

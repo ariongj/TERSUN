@@ -1,4 +1,5 @@
 import type { CmsPage, Coupon, HomeSection, L10n, Post, Project, Settings } from '@/lib/types';
+import { DEFAULT_PRICE_FORMULA } from '@/lib/priceFormula';
 
 const T = (de: string, sq: string, en: string): L10n => ({ de, sq, en });
 
@@ -53,6 +54,7 @@ export const DEFAULT_SETTINGS: Settings = {
     description: 'Bioclimatic pergolas, glass roofs, over-glass awnings, Guillotine and Slide glass, ZIP screens. Design yours in 3D.',
   },
   adminEmail: 'admin@tersun.com',
+  priceFormula: DEFAULT_PRICE_FORMULA,
 
   /* ---- CMS v2 ---- */
   timezone: 'Europe/Belgrade',

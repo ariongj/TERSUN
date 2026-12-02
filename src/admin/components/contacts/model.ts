@@ -205,7 +205,7 @@ export function defaultSlot(q: Inquiry, now = Date.now()) {
 /* B2B quotes                                                          */
 /* ------------------------------------------------------------------ */
 export type QuoteState = Quote['status'] | 'expired';
-export const QUOTE_STATES: QuoteState[] = ['draft', 'sent', 'accepted', 'declined', 'converted', 'expired'];
+export const QUOTE_STATES: QuoteState[] = ['draft', 'pending', 'approved', 'sent', 'accepted', 'declined', 'converted', 'expired'];
 
 /** Validity ends at the end of `validUntil`'s day. */
 export function isExpired(q: Pick<Quote, 'validUntil'>, now: number) {
@@ -217,6 +217,40 @@ export function isExpired(q: Pick<Quote, 'validUntil'>, now: number) {
 export function quoteState(q: Quote, now: number): QuoteState {
   return q.status === 'sent' && isExpired(q, now) ? 'expired' : q.status;
 }
+
+/** Terms a new offer starts with (the last offer's terms win when there is one). */
+export const DEFAULT_TERMS = {
+  de: 'Preise inkl. MwSt. 40 % Anzahlung, Restbetrag nach Montage. Lieferzeit 4–6 Wochen ab Auftragsbestätigung.',
+  sq: 'Çmimet përfshijnë TVSH-në. Avans 40%, pjesa tjetër pas montimit. Afati i dërgesës 4–6 javë nga konfirmimi.',
+  en: 'Prices include VAT. 40% deposit, balance on installation. Lead time 4–6 weeks from confirmation.',
+};
+
+/** A new, empty draft offer (the 3D configurator and the editor start from it). */
+export function blankQuote(quotes: Quote[], owner: string | undefined): Quote {
+  const lastTerms = [...quotes].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]?.terms;
+  return {
+    id: '',
+    number: nextQuoteNumber(quotes),
+    customer: { name: '', company: '', email: '', phone: '' },
+    lines: [],
+    validUntil: isoDayFromNow(14),
+    terms: lastTerms ?? DEFAULT_TERMS,
+    version: 1,
+    status: 'draft',
+    createdAt: '',
+    ...(owner ? { owner } : {}),
+  };
+}
+
+/**
+ * The discount a line gives on the price the formula calculated (in %, 0 when it is offered at or above it),
+ * and the largest one in an offer — management sets how far an agent may go (Sales → Price formula).
+ */
+export const lineDiscount = (l: Quote['lines'][number]) => (l.config && l.config.listPrice > 0 && l.price < l.config.listPrice ? round2((1 - l.price / l.config.listPrice) * 100) : 0);
+export const maxDiscount = (lines: Quote['lines']) => lines.reduce((m, l) => Math.max(m, lineDiscount(l)), 0);
+
+/** Whose offers a member of staff sees: sales agents their own, everyone who may release offers all of them. */
+export const seesAllQuotes = (role: Staff['role']) => can(role, 'quotes', 'publish') || !can(role, 'quotes', 'edit');
 
 export function quoteTotals(lines: Quote['lines'], vatRate = 18) {
   const total = round2(lines.reduce((s, l) => s + (Number(l.qty) || 0) * (Number(l.price) || 0), 0));

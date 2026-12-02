@@ -5,18 +5,21 @@ import {
   BadgePercent, CalendarDays, ChartColumn, FileText, Globe, House, LayoutGrid, MessagesSquare, Plug, Settings,
   ShoppingBag, Store, Tag, TrendingUp, User,
 } from 'lucide-react';
-import { can, type Module } from '@/lib/permissions';
+import { Handshake } from 'lucide-react';
+import { can, type Action, type Module } from '@/lib/permissions';
 import type { RoleId } from '@/lib/types';
 import type { adm } from '@/admin/i18n';
 
 export type NavKey = Extract<keyof (typeof adm)['de'], `nav_${string}`>;
-export type NavBadge = 'newOrders' | 'newInquiries' | 'pendingBookings';
+export type NavBadge = 'newOrders' | 'newInquiries' | 'pendingBookings' | 'quotesToDo';
 
 export interface NavLeaf {
   to: string;
   label: NavKey;
   /** Permission module (view). `null` = visible to every role. */
   module: Module | null;
+  /** The action the screen needs when viewing is not enough (e.g. the price formula: `publish`). */
+  action?: Action;
 }
 
 export interface NavItem extends NavLeaf {
@@ -59,6 +62,15 @@ export const NAV: NavItem[] = [
     id: 'growth', to: '/admin/ponude', label: 'nav_growth', icon: TrendingUp, module: 'offers', section: 'main',
     children: [{ to: '/admin/ponude', label: 'nav_offers', module: 'offers' }],
   },
+  {
+    // the sales team's corner: offers, the 3D configurator that fills them, and the formula behind the prices
+    id: 'sales', to: '/admin/kontakti/ponude', label: 'nav_sales', icon: Handshake, module: 'quotes', section: 'main', badge: 'quotesToDo',
+    children: [
+      { to: '/admin/kontakti/ponude', label: 'nav_quotes', module: 'quotes' },
+      { to: '/admin/shitje/konfigurator', label: 'nav_configurator', module: 'quotes', action: 'edit' },
+      { to: '/admin/shitje/formula', label: 'nav_formula', module: 'quotes', action: 'publish' },
+    ],
+  },
   { id: 'discounts', to: '/admin/popusti', label: 'nav_discounts', icon: BadgePercent, module: 'discounts', section: 'main' },
   {
     id: 'content', to: '/admin/stranice', label: 'nav_content', icon: FileText, module: 'content', section: 'main',
@@ -75,10 +87,7 @@ export const NAV: NavItem[] = [
   { id: 'analytics', to: '/admin/analitika', label: 'nav_analytics', icon: ChartColumn, module: 'analytics', section: 'main' },
   {
     id: 'contacts', to: '/admin/kontakti', label: 'nav_contacts', icon: MessagesSquare, module: 'contacts', section: 'main', badge: 'newInquiries',
-    children: [
-      { to: '/admin/kontakti', label: 'nav_inbox', module: 'contacts' },
-      { to: '/admin/kontakti/ponude', label: 'nav_quotes', module: 'quotes' },
-    ],
+    children: [{ to: '/admin/kontakti', label: 'nav_inbox', module: 'contacts' }],
   },
   {
     id: 'appointments', to: '/admin/termini', label: 'nav_appointments', icon: CalendarDays, module: 'appointments', section: 'main', badge: 'pendingBookings',
@@ -132,7 +141,7 @@ export function pathMatches(path: string, to: string) {
   return path === to || path.startsWith(`${to}/`);
 }
 
-const allowed = (role: RoleId, leaf: NavLeaf) => leaf.module === null || can(role, leaf.module, 'view');
+const allowed = (role: RoleId, leaf: NavLeaf) => leaf.module === null || can(role, leaf.module, leaf.action ?? 'view');
 
 /** Sidebar for a role: hidden items removed, a parent links to its first visible sub-item. */
 export function navFor(role: RoleId): NavItem[] {

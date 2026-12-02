@@ -124,6 +124,9 @@ export function useAdminBadges() {
   const returns = useDb((s) => s.returns);
   const bookings = useDb((s) => s.bookings);
   const drafts = useDb((s) => s.drafts);
+  const quotes = useDb((s) => s.quotes);
+  const role = useUi((s) => s.adminRole);
+  const me = useCurrentStaff();
   return useMemo(
     () => ({
       newOrders: orders.filter((o) => !o.seen).length,
@@ -131,7 +134,13 @@ export function useAdminBadges() {
       openReturns: returns.filter((r) => r.status === 'requested' || r.status === 'approved').length,
       pendingBookings: bookings.filter((b) => b.status === 'pending').length,
       openDrafts: drafts.filter((d) => d.status !== 'converted').length,
+      // offers waiting for the viewer: to approve (management), or approved / returned ones of their own (agents)
+      quotesToDo: can(role, 'quotes', 'publish')
+        ? quotes.filter((q) => q.status === 'pending').length
+        : can(role, 'quotes', 'edit')
+          ? quotes.filter((q) => q.owner === me?.id && (q.status === 'approved' || (q.status === 'draft' && q.approval?.decision === 'returned'))).length
+          : 0,
     }),
-    [orders, inquiries, returns, bookings, drafts],
+    [orders, inquiries, returns, bookings, drafts, quotes, role, me],
   );
 }

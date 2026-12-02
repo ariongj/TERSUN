@@ -10,6 +10,10 @@ import { defaultOptions } from '@/lib/pricing';
 import { refundForLines } from '@/lib/orders';
 import { round2 } from '@/lib/utils';
 import { DEFAULT_SETTINGS } from './content';
+import { DEFAULT_PRICE_FORMULA } from '@/lib/priceFormula';
+import { FRAME_COLORS, fitSize, systemById } from '@/site/builder3d/systems';
+import { areaOf, priceOf } from '@/site/builder3d/pricing';
+import { encodeState, initialState } from '@/site/builder3d/state';
 
 const T = (de: string, sq: string, en: string): L10n => ({ de, sq, en });
 const E = (): L10n => ({ de: '', sq: '', en: '' });
@@ -634,6 +638,8 @@ export function buildPlacements(home: HomeSection[]): Placement[] {
 export const STAFF: Staff[] = [
   { id: 'st-gent', name: 'Gent Berisha', email: 'gent@tersun.com', role: 'owner', color: '#1a1a1a', active: true, phone: '+383 44 120 456', title: T('Geschäftsführer', 'Drejtor', 'Managing director') },
   { id: 'st-arta', name: 'Arta Krasniqi', email: 'arta@tersun.com', role: 'manager', color: '#6b5b95', active: true, phone: '+383 44 210 334', title: T('Vertriebsleiterin', 'Menaxhere shitjesh', 'Sales manager') },
+  { id: 'st-leart', name: 'Leart Morina', email: 'leart@tersun.com', role: 'sales', color: '#b4532a', active: true, phone: '+383 49 934 107', title: T('Verkaufsberater', 'Agjent shitjesh', 'Sales agent') },
+  { id: 'st-vesa', name: 'Vesa Rama', email: 'vesa@tersun.com', role: 'sales', color: '#4a7c59', active: true, phone: '+383 44 505 618', title: T('Verkaufsberaterin', 'Agjente shitjesh', 'Sales agent') },
   { id: 'st-drita', name: 'Drita Gashi', email: 'drita@tersun.com', role: 'marketing', color: '#b08d57', active: true, title: T('Marketing', 'Marketing', 'Marketing') },
   { id: 'st-milica', name: 'Mirlinda Hoxha', email: 'info@tersun.com', role: 'reception', color: '#2f7d6d', active: true, phone: '+383 38 600 200', title: T('Showroom-Empfang', 'Recepsioni i showroom-it', 'Showroom reception') },
   { id: 'st-blerim', name: 'Blerim Kelmendi', email: 'blerim@tersun.com', role: 'orders', color: '#3d5a80', active: true, phone: '+383 49 330 118', title: T('Techniker — Aufmaß & Montage', 'Teknik — matje & montim', 'Technician — survey & installation') },
@@ -1128,6 +1134,40 @@ export function buildReturns(now: Date, orders: Order[]): { returns: ReturnReque
   return { returns, orders: out };
 }
 
+/**
+ * An offer line as the sales configurator writes it: the configuration, how the formula priced it, and the price
+ * offered (`discountPct` below the formula price). Texts are in Albanian, the language the agents work in.
+ */
+function configuredLine(systemId: string, size: { w?: number; d?: number; h?: number }, values: Record<string, string | boolean>, discountPct = 0): Quote['lines'][number] {
+  const sys = systemById(systemId)!;
+  const st = fitSize(sys, { ...initialState(sys), ...size, values: { ...initialState(sys).values, ...values } });
+  const calc = priceOf(DEFAULT_PRICE_FORMULA, sys, st);
+  const dims = [st.w, sys.dims.d ? st.d : st.h].join(' × ') + ' cm';
+  const summary: [string, string][] = [
+    ['Sistemi', sys.name.sq],
+    ['Dimensionet', [st.w, sys.dims.d ? st.d : null, st.h].filter(Boolean).join(' × ') + ' cm'],
+    ['Sipërfaqja', `${(Math.round(areaOf(sys, st) / 1000) / 10).toString().replace('.', ',')} m²`],
+    ['Konstruksioni', `${FRAME_COLORS.find((c) => c.id === st.color)?.label.sq} (${st.color})`],
+    ...sys.fields.map((f): [string, string] => {
+      const v = st.values[f.key];
+      return [f.label.sq, f.kind === 'toggle' ? (v ? 'Po' : 'Jo') : (f.choices.find((c) => c.id === v)?.label.sq ?? '')];
+    }),
+  ];
+  return {
+    productId: sys.productId,
+    title: `${sys.name.sq} · ${dims}`,
+    qty: 1,
+    price: Math.round((calc.total * (1 - discountPct / 100)) / 10) * 10,
+    config: {
+      system: sys.id,
+      code: encodeState(sys, st),
+      summary,
+      breakdown: calc.lines.map((x) => ({ label: x.label.sq, ...(x.detail ? { detail: x.detail } : {}), amount: x.amount })),
+      listPrice: calc.total,
+    },
+  };
+}
+
 export function buildQuotes(now: Date): Quote[] {
   const terms = T(
     'Preise inkl. MwSt. Anzahlung 40 %, Rest nach Montage. Lieferzeit 4–6 Wochen ab Auftragsbestätigung.',
@@ -1135,6 +1175,48 @@ export function buildQuotes(now: Date): Quote[] {
     'Prices include VAT. 40% deposit, balance after installation. Lead time 4–6 weeks from confirmation.',
   );
   return [
+    // from the sales team: configured in 3D, priced by the formula, waiting for or through approval
+    {
+      id: 'q-035',
+      number: 'Q-2026-035',
+      customer: { name: 'Fatmir Gashi', company: 'Restorant Panorama', email: 'fatmir.gashi@example.com', phone: '+383 44 712 905' },
+      lines: [
+        configuredLine('bioclimatic', { w: 600, d: 400 }, { side: 'zip' }, 8),
+        { productId: 'p-acc-heater', title: 'Ngrohës infra të kuq 2000 W', qty: 2, price: 389 },
+      ],
+      validUntil: iso(now, 14),
+      terms,
+      version: 1,
+      status: 'pending',
+      requestNote: 'Klienti krahason me një ofertë tjetër dhe kërkon zbritje 8%. Montimi i duhet para sezonit.',
+      createdAt: iso(now, 0, -5),
+      owner: 'st-leart',
+    },
+    {
+      id: 'q-034',
+      number: 'Q-2026-034',
+      customer: { name: 'Albana Shala', company: '', email: 'albana.shala@example.com', phone: '+383 49 220 471' },
+      lines: [configuredLine('glassroof', { w: 500, d: 350 }, { glass: 'tinted' })],
+      validUntil: iso(now, 12),
+      terms,
+      version: 1,
+      status: 'approved',
+      approval: { decision: 'approved', by: 'st-arta', at: iso(now, 0, -20), note: 'Në rregull me çmimin e formulës.' },
+      createdAt: iso(now, -1, -3),
+      owner: 'st-leart',
+    },
+    {
+      id: 'q-033',
+      number: 'Q-2026-033',
+      customer: { name: 'Driton Berisha', company: 'Kafe Te Liqeni', email: 'driton.berisha@example.com', phone: '+383 45 318 664' },
+      lines: [configuredLine('zip', { w: 400, h: 280 }, {}), configuredLine('zip', { w: 300, h: 280 }, {})],
+      validUntil: iso(now, 10),
+      terms,
+      version: 1,
+      status: 'pending',
+      createdAt: iso(now, -1, -6),
+      owner: 'st-vesa',
+    },
     {
       id: 'q-031',
       number: 'Q-2026-031',

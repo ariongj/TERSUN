@@ -1,18 +1,22 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router';
-import { Camera, Check, CloudRain, Link2, Loader2, Maximize, Minimize, Moon, Move3d, Ruler, Sun, SunMedium, Lamp, ArrowRight, RotateCcw } from 'lucide-react';
+import { Link, useLocation, useSearchParams } from 'react-router';
+import { Camera, Check, CloudRain, Link2, Loader2, Maximize, Minimize, Moon, Move3d, Ruler, Sun, SunMedium, Lamp, ArrowLeft, ArrowRight, ChevronDown, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { Drawer } from '@/components/ui/Overlay';
 import { MeasureForm } from '@/site/components/MeasureForm';
 import { defineDict, useDict, useL, useLang } from '@/i18n';
-import { useActiveProducts } from '@/store/hooks';
+import { useActiveProducts, useSettings } from '@/store/hooks';
+import type { QuoteConfig } from '@/lib/types';
 import { money, num } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { href } from '@/lib/paths';
 import { usePageTitle } from '@/site/layout/SiteLayout';
 import { createViewer, webglAvailable, type Viewer, type ViewerMode, type ViewerOptions, type ViewerView } from './viewer';
 import { FABRIC_COLORS, FRAME_COLORS, SYSTEMS, dimsOf, fitSize, guillotinePanels, productFor, systemById, systemForProduct, type SystemDef } from './systems';
+import { areaOf, lWing, priceOf } from './pricing';
+import { encodeState, startState, variantState, type State } from './state';
+import { resolveFormula } from '@/lib/priceFormula';
 import { sizeOf } from '@/lib/imageSize';
 
 const D = defineDict({
@@ -63,6 +67,10 @@ const D = defineDict({
     area: 'Fläche',
     rainSensor: 'Regensensor: Lamellen geschlossen',
     link: 'Link',
+    price: 'Preis lt. Formel',
+    inclVat: 'inkl. MwSt. und Montage',
+    calc: 'Kalkulation',
+    total: 'Gesamt',
     loading: '3D wird geladen …',
   },
   sq: {
@@ -112,6 +120,10 @@ const D = defineDict({
     area: 'Sipërfaqja',
     rainSensor: 'Sensori i shiut: lamelat u mbyllën',
     link: 'Linku',
+    price: 'Çmimi sipas formulës',
+    inclVat: 'me TVSH dhe montim',
+    calc: 'Kalkulimi',
+    total: 'Gjithsej',
     loading: '3D po ngarkohet …',
   },
   en: {
@@ -161,85 +173,13 @@ const D = defineDict({
     area: 'Area',
     rainSensor: 'Rain sensor: louvres closed',
     link: 'Link',
+    price: 'Price by formula',
+    inclVat: 'incl. VAT and installation',
+    calc: 'Calculation',
+    total: 'Total',
     loading: 'Loading 3D …',
   },
 });
-
-type State = {
-  w: number;
-  d: number;
-  h: number;
-  color: string;
-  fabric: string;
-  preview: number;
-  values: Record<string, string | boolean>;
-};
-
-function initialState(s: SystemDef): State {
-  const values: Record<string, string | boolean> = {};
-  for (const f of s.fields) values[f.key] = f.kind === 'toggle' ? true : f.choices[0].id;
-  if (s.id === 'slide') values.tracks = '4';
-  const r = dimsOf(s, values);
-  return {
-    w: r.w[2],
-    d: r.d?.[2] ?? 0,
-    h: r.h[2],
-    color: FRAME_COLORS[0].id,
-    fabric: FABRIC_COLORS[0].id,
-    preview: s.preview.value,
-    values,
-  };
-}
-
-/** The starting point when the builder opens for a catalogue product: its layout / mount and size preselected. */
-function variantState(s: SystemDef, productId: string | null): State {
-  const st = initialState(s);
-  const v = s.variants.find((x) => x.productId === productId);
-  if (v?.values) Object.assign(st.values, v.values);
-  if (v?.dims) Object.assign(st, v.dims);
-  return fitSize(s, st);
-}
-
-/** The configuration an address stands for: its code, else the product it was opened for, else the defaults. */
-const startState = (s: SystemDef, code: string | null, productId: string | null) => decodeState(s, code) ?? variantState(s, productId);
-
-/** Pack a configuration into a short URL value, e.g. "450.350.260.0.0.35.0001" (sizes, colours, slider, options). */
-function encodeState(s: SystemDef, st: State) {
-  const opts = s.fields.map((f) => (f.kind === 'toggle' ? (st.values[f.key] ? 1 : 0) : Math.max(0, f.choices.findIndex((c) => c.id === st.values[f.key])))).join('');
-  const ci = Math.max(0, FRAME_COLORS.findIndex((c) => c.id === st.color)), fi = Math.max(0, FABRIC_COLORS.findIndex((c) => c.id === st.fabric));
-  return [st.w, st.d, st.h, ci, fi, st.preview, opts || 'x'].join('.');
-}
-
-/** Read a packed configuration back; anything out of range falls back to the system's defaults. */
-function decodeState(s: SystemDef, code: string | null): State | null {
-  if (!code) return null;
-  const p = code.split('.');
-  if (p.length !== 7) return null;
-  const base = initialState(s);
-  // an empty field keeps the default (Number('') would be 0); values land on the slider's steps
-  const snap = (v: string, [min, max]: [number, number, number], fallback: number, step = 10) => {
-    const n = v.trim() === '' ? NaN : Number(v);
-    return Number.isFinite(n) ? Math.min(max, Math.max(min, min + Math.round((n - min) / step) * step)) : fallback;
-  };
-  const values = { ...base.values };
-  s.fields.forEach((f, i) => {
-    const d = Number(p[6][i]);
-    if (!Number.isInteger(d)) return;
-    if (f.kind === 'toggle') {
-      if (d === 0 || d === 1) values[f.key] = d === 1;
-    } else if (f.choices[d]) values[f.key] = f.choices[d].id;
-  });
-  const r = dimsOf(s, values);
-  return {
-    w: snap(p[0], r.w, base.w),
-    d: r.d ? snap(p[1], r.d, base.d) : 0,
-    h: snap(p[2], r.h, base.h),
-    color: FRAME_COLORS[Number(p[3])]?.id ?? base.color,
-    fabric: FABRIC_COLORS[Number(p[4])]?.id ?? base.fabric,
-    preview: snap(p[5], [s.preview.min, s.preview.max, 0], base.preview, 1),
-    values,
-  };
-}
 
 const VIEWS = ['corner', 'front', 'side', 'top', 'inside'] as const;
 
@@ -284,32 +224,48 @@ function viewerParams(s: SystemDef, st: State): { type: SystemDef['id']; o: View
   return { type, o };
 }
 
-/** The second wing of an L-shaped glass roof (cm), as the viewer builds it: 60 % of the width, 2.5–4 m long, as deep as the roof. */
-const lWing = (s: SystemDef, st: State) => (s.id === 'glassroof' && st.values.layout === 'l-shape' ? Math.min(Math.max(250, st.w * 0.6), 400) : 0);
-
-/** Covered area in cm²: roofs width × depth (plus the wing of an L), walls and screens width × height. */
-const areaOf = (s: SystemDef, st: State) => (s.dims.d ? (st.w + lWing(s, st)) * st.d : st.w * st.h);
-
-/** Indicative price: catalogue "from" price scaled by area (sub-linear), rounded to €100. */
-function estimate(base: number, s: SystemDef, st: State) {
-  const ref = s.dims.w[2] * (s.dims.d ? s.dims.d[2] : s.dims.h[2]);
-  let p = base * Math.pow(areaOf(s, st) / ref, 0.85);
-  if (s.id === 'bioclimatic') {
-    if (st.values.side && st.values.side !== 'none') p *= 1.45;
-    if (st.values.layout === 'double') p *= 1.08;
-    if (st.values.layout === 'modular') p *= 1.15;
-    if (st.values.layout === 'extend') p *= 1.08;
-  }
-  if (s.id === 'glassroof' && st.preview > 0) p += 2400;
-  if (st.values.led) p += 390;
-  if (s.id === 'slide') p *= 1 + (Number(st.values.tracks) - 3) * 0.12;
-  return Math.round(Math.max(base * 0.6, p) / 100) * 100;
+/**
+ * The builder as the sales team uses it (CMS → Sales → 3D configurator): the exact price of the formula with its
+ * calculation instead of a guide price, and the configuration goes into an offer instead of a web enquiry.
+ */
+export interface SalesMode {
+  /** what is being configured, e.g. "Q-2026-004 · Hotel Dukagjini" */
+  context: string;
+  backTo: string;
+  backLabel: string;
+  actionLabel: string;
+  /** set when the configuration cannot be saved (e.g. the offer is accepted): shown instead of saving */
+  blocked?: string;
+  onSave: (line: { productId?: string; title: string; price: number; config: QuoteConfig }) => void;
 }
 
-export default function Builder3DPage() {
-  const t = useDict(D);
-  const l = useL();
-  const lang = useLang();
+/** A small 4:3 JPEG of the 3D view for an offer line (a full-size snapshot would fill the browser's storage). */
+function thumbnail(src: string, width = 560): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = width;
+      c.height = Math.round((width * 3) / 4);
+      const g = c.getContext('2d');
+      if (!g || !img.width || !img.height) return resolve(undefined);
+      // centre crop
+      const sw = Math.min(img.width, (img.height * 4) / 3), sh = (sw * 3) / 4;
+      g.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, c.width, c.height);
+      resolve(c.toDataURL('image/jpeg', 0.74));
+    };
+    img.onerror = () => resolve(undefined);
+    img.src = src;
+  });
+}
+
+export default function Builder3DPage({ sales }: { sales?: SalesMode }) {
+  const scope = sales ? 'admin' : 'site';
+  const t = useDict(D, scope);
+  const l = useL(scope);
+  const lang = useLang(scope);
+  const settings = useSettings();
+  const formula = useMemo(() => resolveFormula(settings.priceFormula), [settings.priceFormula]);
   const location = useLocation();
   const [params, setParams] = useSearchParams();
   const products = useActiveProducts();
@@ -322,6 +278,8 @@ export default function Builder3DPage() {
   const [showDims, setShowDims] = useState(true);
   const [rotate, setRotate] = useState(true);
   const [quoteOpen, setQuoteOpen] = useState(false);
+  const [calcOpen, setCalcOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<'system' | 'size' | 'colour' | 'options' | 'scene'>('system');
   // scene: time of day, weather and furniture are for looking, they are not part of the order
   const [hours, setHours] = useState(16);
@@ -434,7 +392,10 @@ export default function Builder3DPage() {
   useEffect(() => viewerRef.current?.setAutoRotate(rotate), [rotate]);
 
   const product = products.find((p) => p.id === system.productId);
-  const price = product ? estimate(product.price, system, state) : null;
+  // the price formula management maintains: the storefront shows its total as a guide price
+  const calc = useMemo(() => priceOf(formula, system, state), [formula, system, state]);
+  // visitors see it as a guide price (rounded to €100), the sales team to the €10 it is offered at
+  const price = sales ? calc.total : product ? Math.round(calc.total / 100) * 100 : null;
   const set = (patch: Partial<State>) => setState((s) => ({ ...s, ...patch }));
   const setValue = (k: string, val: string | boolean) => {
     // (LEDs light up in every scene and at every time of day: switching them on keeps the scene the visitor chose)
@@ -465,6 +426,47 @@ export default function Builder3DPage() {
 
   const summaryText =
     summary.map(([k, v]) => `${k}: ${v}`).join('\n') + (price ? `\n${t('estimate')} ${money(price, lang, { decimals: false })}` : '') + `\n${t('link')}: ${shareUrl()}`;
+
+  // sales: the configuration becomes an offer line — what was configured, how the price came about, a picture
+  const saveToOffer = async () => {
+    if (!sales || saving) return;
+    if (sales.blocked) {
+      toast.error(sales.blocked);
+      return;
+    }
+    setSaving(true);
+    const shot = viewerRef.current?.snapshot();
+    const image = shot ? await thumbnail(shot) : undefined;
+    const quoted = products.find((p) => p.id === quoteProductId);
+    const size = [state.w, system.dims.d ? state.d : state.h].join(' × ') + ' cm';
+    sales.onSave({
+      ...(quoted ? { productId: quoted.id } : {}),
+      title: `${l(quoted && quoteProductId !== system.productId ? quoted.name : system.name)} · ${size}`,
+      price: calc.total,
+      config: {
+        system: system.id,
+        code: shareCode,
+        summary,
+        breakdown: calc.lines.map((x) => ({ label: l(x.label), ...(x.detail ? { detail: x.detail } : {}), amount: x.amount })),
+        listPrice: calc.total,
+        ...(image ? { image } : {}),
+      },
+    });
+    setSaving(false);
+  };
+  const breakdown = (
+    <dl className="space-y-1 text-[12.5px]">
+      {calc.lines.map((x) => (
+        <div key={x.key} className="flex items-baseline justify-between gap-3">
+          <dt className="min-w-0">
+            <span className="opacity-90">{l(x.label)}</span>
+            {x.detail && <span className="ml-1.5 opacity-50">{x.detail}</span>}
+          </dt>
+          <dd className="shrink-0 tabular-nums">{money(x.amount, lang, { decimals: false })}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 
   // another system starts from its defaults: the code and product in the address belong to the old one
   const pickSystem = (id: string) => {
@@ -780,6 +782,14 @@ export default function Builder3DPage() {
 
   return (
     <div className="bg-ink text-paper">
+      {sales && !isFull && (
+        <div className="flex h-12 items-center gap-3 border-b border-white/[0.08] bg-[#141312] px-3 sm:px-5">
+          <Link to={sales.backTo} className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] font-semibold text-paper/75 ring-1 ring-white/15 transition hover:text-white hover:ring-white/40">
+            <ArrowLeft className="h-3.5 w-3.5" /> <span className="max-sm:hidden">{sales.backLabel}</span>
+          </Link>
+          <div className="min-w-0 flex-1 truncate text-[13px] font-semibold text-white">{sales.context}</div>
+        </div>
+      )}
       <div
         ref={rootRef}
         style={isFull ? undefined : { ['--b3d-h' as string]: `${fit.h}px` }}
@@ -859,18 +869,32 @@ export default function Builder3DPage() {
           </div>
           {/* summary bar */}
           <div className="border-t border-white/[0.08] bg-[#141312] px-5 py-5 sm:px-7">
-            {price && (
-              <div className="mb-4 flex items-end justify-between gap-4">
-                <div>
-                  <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-paper/45">{t('estimate')}</div>
-                  <div className="display mt-1 text-[34px] leading-none text-white tabular-nums">{money(price, lang, { decimals: false })}</div>
-                </div>
-                <div className="max-w-[150px] text-right text-[11px] leading-snug text-paper/40">{t('estimateHint')}</div>
+            {sales && (
+              <div className="mb-4">
+                <button type="button" onClick={() => setCalcOpen((x) => !x)} aria-expanded={calcOpen} className="flex w-full items-center justify-between text-[11px] font-bold uppercase tracking-[0.18em] text-paper/45 transition hover:text-paper/75">
+                  {t('calc')} <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', calcOpen && 'rotate-180')} />
+                </button>
+                {calcOpen && <div className="mt-3 max-h-[34vh] overflow-y-auto border-b border-white/[0.08] pb-3 text-paper/80">{breakdown}</div>}
               </div>
             )}
-            <Button size="lg" className="w-full" onClick={() => setQuoteOpen(true)} iconRight={<ArrowRight className="h-4 w-4" />}>
-              {t('quote')}
-            </Button>
+            {price != null && (
+              <div className="mb-4 flex items-end justify-between gap-4">
+                <div>
+                  <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-paper/45">{sales ? t('price') : t('estimate')}</div>
+                  <div className="display mt-1 text-[34px] leading-none text-white tabular-nums">{money(price, lang, { decimals: false })}</div>
+                </div>
+                <div className="max-w-[150px] text-right text-[11px] leading-snug text-paper/40">{sales ? `${areaText} · ${t('inclVat')}` : t('estimateHint')}</div>
+              </div>
+            )}
+            {sales ? (
+              <Button variant="light" size="lg" className="w-full" onClick={saveToOffer} disabled={saving} iconRight={<ArrowRight className="h-4 w-4" />}>
+                {sales.actionLabel}
+              </Button>
+            ) : (
+              <Button size="lg" className="w-full" onClick={() => setQuoteOpen(true)} iconRight={<ArrowRight className="h-4 w-4" />}>
+                {t('quote')}
+              </Button>
+            )}
           </div>
         </aside>
 
@@ -895,18 +919,31 @@ export default function Builder3DPage() {
           </div>
           <div className={cn('space-y-4 overflow-y-auto overscroll-contain px-4 py-3', short ? 'min-h-0 flex-1' : 'h-[214px]')}>{tabs.find(([id]) => id === tab)?.[1]}</div>
           <div className={cn('flex items-center justify-between gap-3 border-t border-white/[0.08] bg-[#141312] px-4', short ? 'py-2' : 'py-3')}>
-            <div className="min-w-0">
-              <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-paper/45">{t('estimate')}</div>
-              <div className={cn('display leading-none text-white tabular-nums', short ? 'text-[20px]' : 'text-[24px]')}>{price ? money(price, lang, { decimals: false }) : '—'}</div>
-            </div>
-            <Button size={short ? 'sm' : 'md'} onClick={() => setQuoteOpen(true)} iconRight={<ArrowRight className="h-4 w-4" />}>
-              {t('quote')}
-            </Button>
+            {sales ? (
+              <button type="button" onClick={() => setQuoteOpen(true)} className="min-w-0 text-left">
+                <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-paper/45 underline decoration-white/25 underline-offset-2">{t('calc')}</div>
+                <div className={cn('display leading-none text-white tabular-nums', short ? 'text-[20px]' : 'text-[24px]')}>{money(calc.total, lang, { decimals: false })}</div>
+              </button>
+            ) : (
+              <div className="min-w-0">
+                <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-paper/45">{t('estimate')}</div>
+                <div className={cn('display leading-none text-white tabular-nums', short ? 'text-[20px]' : 'text-[24px]')}>{price ? money(price, lang, { decimals: false }) : '—'}</div>
+              </div>
+            )}
+            {sales ? (
+              <Button variant="light" size={short ? 'sm' : 'md'} onClick={saveToOffer} disabled={saving} iconRight={<ArrowRight className="h-4 w-4" />}>
+                {sales.actionLabel}
+              </Button>
+            ) : (
+              <Button size={short ? 'sm' : 'md'} onClick={() => setQuoteOpen(true)} iconRight={<ArrowRight className="h-4 w-4" />}>
+                {t('quote')}
+              </Button>
+            )}
           </div>
         </div>
       </div>
 
-      <Drawer open={quoteOpen} onClose={() => setQuoteOpen(false)} title={t('quoteTitle')} width="max-w-[480px]">
+      <Drawer open={quoteOpen} onClose={() => setQuoteOpen(false)} title={sales ? t('calc') : t('quoteTitle')} width="max-w-[480px]">
         <div className="space-y-6 p-5 sm:p-6">
           <dl className="divide-y divide-line rounded-2xl border border-line bg-white text-[13.5px]">
             {summary.map(([k, v]) => (
@@ -915,14 +952,30 @@ export default function Builder3DPage() {
                 <dd className="text-right font-semibold text-ink">{v}</dd>
               </div>
             ))}
-            {price && (
+            {price != null && (
               <div className="flex justify-between gap-4 bg-sand/60 px-4 py-3">
-                <dt className="font-semibold text-ink">{t('estimate')}</dt>
+                <dt className="font-semibold text-ink">{sales ? t('price') : t('estimate')}</dt>
                 <dd className="font-bold text-ink">{money(price, lang, { decimals: false })}</dd>
               </div>
             )}
           </dl>
-          <MeasureForm key={summaryText} type="quote" productId={quoteProductId} defaultMessage={summaryText} onDone={() => undefined} />
+          {sales ? (
+            <>
+              <div className="rounded-2xl border border-line bg-white px-4 py-3.5 text-ink">
+                <div className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-muted">{t('calc')}</div>
+                {breakdown}
+                <div className="mt-2.5 flex justify-between border-t border-line pt-2.5 text-[14px] font-bold">
+                  <span>{t('total')}</span>
+                  <span className="tabular-nums">{money(calc.total, lang, { decimals: false })}</span>
+                </div>
+              </div>
+              <Button variant="dark" size="lg" className="w-full" onClick={saveToOffer} disabled={saving} iconRight={<ArrowRight className="h-4 w-4" />}>
+                {sales.actionLabel}
+              </Button>
+            </>
+          ) : (
+            <MeasureForm key={summaryText} type="quote" productId={quoteProductId} defaultMessage={summaryText} onDone={() => undefined} />
+          )}
         </div>
       </Drawer>
     </div>

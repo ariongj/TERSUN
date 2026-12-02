@@ -31,7 +31,7 @@ export type Module = (typeof MODULES)[number];
 export const ACTIONS = ['view', 'edit', 'publish', 'archive', 'delete', 'import', 'export', 'viewCost', 'refund', 'cancel'] as const;
 export type Action = (typeof ACTIONS)[number];
 
-export const ROLES: RoleId[] = ['owner', 'manager', 'catalog', 'orders', 'editor', 'marketing', 'reception'];
+export const ROLES: RoleId[] = ['owner', 'manager', 'sales', 'catalog', 'orders', 'editor', 'marketing', 'reception'];
 
 export const ROLE_META: Record<RoleId, { name: L10n; description: L10n }> = {
   owner: {
@@ -41,6 +41,14 @@ export const ROLE_META: Record<RoleId, { name: L10n; description: L10n }> = {
   manager: {
     name: { de: 'Manager', sq: 'Menaxher', en: 'Manager' },
     description: { de: 'Betrieb und Berichte: Bestellungen, Katalog, Aktionen, Kontakte.', sq: 'Operacione dhe raporte: porosi, katalog, oferta, kontakte.', en: 'Operations and reports: orders, catalogue, campaigns, contacts.' },
+  },
+  sales: {
+    name: { de: 'Verkaufsberater', sq: 'Agjent shitjesh', en: 'Sales agent' },
+    description: {
+      de: 'Konfiguriert vor Ort, erstellt Angebote und reicht sie zur Freigabe ein.',
+      sq: 'Konfiguron në vend, përgatit oferta dhe i dërgon për miratim.',
+      en: 'Configures on site, prepares offers and submits them for approval.',
+    },
   },
   catalog: {
     name: { de: 'Katalog', sq: 'Katalog', en: 'Catalogue' },
@@ -96,6 +104,15 @@ export const PERMISSIONS: Record<Exclude<RoleId, 'owner'>, Matrix> = {
     integrations: READ,
     settings: READ,
     staff: READ,
+  },
+  sales: {
+    overview: READ,
+    products: READ,
+    customers: ['view', 'edit'],
+    contacts: ['view', 'edit'],
+    // prepares offers; sending one to the client needs a manager's approval ('publish')
+    quotes: ['view', 'edit', 'export'],
+    appointments: ['view', 'edit'],
   },
   catalog: {
     overview: READ,

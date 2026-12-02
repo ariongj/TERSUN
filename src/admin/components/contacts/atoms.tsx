@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode, SelectHTMLAttributes } from 'react';
-import { AlertCircle, Building2, CalendarCheck2, CalendarClock, Check, CheckCircle2, Clock, MessageSquare, Minus, PencilLine, Ruler, Send, ShoppingBag, Users, XCircle, ChevronDown } from 'lucide-react';
+import { AlertCircle, Building2, CalendarCheck2, CalendarClock, Check, CheckCircle2, Clock, MessageSquare, Minus, PencilLine, Ruler, Send, ShoppingBag, Users, XCircle, ChevronDown, Hourglass, ShieldCheck } from 'lucide-react';
 import { useDict, useL, useLang } from '@/i18n';
 import { ROLE_META } from '@/lib/permissions';
 import { date } from '@/lib/format';
@@ -126,7 +126,7 @@ export function AssigneeLabel({ staff, className }: { staff?: Staff | null; clas
 /* ------------------------------------------------------------------ */
 /* B2B quote status                                                    */
 /* ------------------------------------------------------------------ */
-const QUOTE_ICON: Record<QuoteState, Icon> = { draft: PencilLine, sent: Send, accepted: CheckCircle2, declined: XCircle, converted: ShoppingBag, expired: AlertCircle };
+const QUOTE_ICON: Record<QuoteState, Icon> = { draft: PencilLine, pending: Hourglass, approved: ShieldCheck, sent: Send, accepted: CheckCircle2, declined: XCircle, converted: ShoppingBag, expired: AlertCircle };
 
 export function QuoteStatusLabel({ state, className }: { state: QuoteState; className?: string }) {
   const t = useDict(cx, 'admin');
@@ -135,7 +135,7 @@ export function QuoteStatusLabel({ state, className }: { state: QuoteState; clas
     <span
       className={cn(
         'inline-flex items-center gap-1.5 whitespace-nowrap text-[13px]',
-        state === 'accepted' || state === 'converted' ? 'font-semibold text-ink' : state === 'expired' ? 'font-semibold text-amber-800' : state === 'declined' || state === 'draft' ? 'text-muted' : 'text-ink-soft',
+        state === 'accepted' || state === 'converted' || state === 'approved' ? 'font-semibold text-ink' : state === 'expired' || state === 'pending' ? 'font-semibold text-amber-800' : state === 'declined' || state === 'draft' ? 'text-muted' : 'text-ink-soft',
         className,
       )}
     >

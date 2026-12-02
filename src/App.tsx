@@ -75,6 +75,9 @@ const Markets = lazy(() => import('@/admin/pages/Markets'));
 const Analytics = lazy(() => import('@/admin/pages/Analytics'));
 const Inquiries = lazy(() => import('@/admin/pages/Inquiries'));
 const Quotes = lazy(() => import('@/admin/pages/Quotes'));
+const PriceFormula = lazy(() => import('@/admin/pages/PriceFormula'));
+const SalesConfigurator = lazy(() => import('@/admin/pages/SalesConfigurator'));
+const QuotePrint = lazy(() => import('@/admin/pages/QuotePrint'));
 const Appointments = lazy(() => import('@/admin/pages/Appointments'));
 const AppointmentServices = lazy(() => import('@/admin/pages/AppointmentServices'));
 // Sales channels, settings
@@ -207,6 +210,7 @@ const adminRoutes: RouteObject[] = [
   // Kontaktet · Terminet
   screen('kontakti', 'contacts', <Inquiries />),
   screen('kontakti/ponude', 'quotes', <Quotes />),
+  screen('shitje/formula', 'quotes', <PriceFormula />, 'publish'),
   screen('termini', 'appointments', <Appointments />),
   screen('termini/usluge', 'appointments', <AppointmentServices />),
   // Kanale shitjeje
@@ -265,6 +269,28 @@ const router = createBrowserRouter([
         element: (
           <RequireAuth>
             <Invoice />
+          </RequireAuth>
+        ),
+      },
+      {
+        // Printable offer — outside the CMS shell
+        path: 'admin/oferta/:id',
+        element: (
+          <RequireAuth>
+            <RequirePerm module="quotes">
+              <QuotePrint />
+            </RequirePerm>
+          </RequireAuth>
+        ),
+      },
+      {
+        // The 3D builder for the sales team (full screen): configurations go into an offer
+        path: 'admin/shitje/konfigurator',
+        element: (
+          <RequireAuth>
+            <RequirePerm module="quotes" action="edit">
+              <SalesConfigurator />
+            </RequirePerm>
           </RequireAuth>
         ),
       },

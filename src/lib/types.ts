@@ -385,6 +385,8 @@ export interface Settings {
   mapUrl: string;
   /** showroom pin (Google Maps), for the local-business data search engines read */
   geo?: { lat: number; lng: number };
+  /** Rates of the price formula (3D builder, sales offers); missing = the defaults in lib/priceFormula.ts */
+  priceFormula?: import('./priceFormula').PriceFormula;
   /** opening days and hours in schema.org form, e.g. { days: ['Monday', …], opens: '08:00', closes: '17:00' } */
   openingHours?: { days: string[]; opens: string; closes: string }[];
   hours: L10n;
@@ -646,7 +648,7 @@ export interface Placement {
 }
 
 /* ---------------- Staff, roles ---------------- */
-export type RoleId = 'owner' | 'manager' | 'catalog' | 'orders' | 'editor' | 'marketing' | 'reception';
+export type RoleId = 'owner' | 'manager' | 'sales' | 'catalog' | 'orders' | 'editor' | 'marketing' | 'reception';
 
 export interface Staff {
   id: string;
@@ -793,21 +795,44 @@ export interface ReturnRequest {
 }
 
 /* ---------------- B2B quotes (PDF p.43) ---------------- */
+/** A configuration from the sales 3D configurator, kept on the offer line it priced. */
+export interface QuoteConfig {
+  /** builder system id and packed configuration (reopens the line in the configurator) */
+  system: string;
+  code: string;
+  /** what was configured, as label / value rows in the language of the agent */
+  summary: [string, string][];
+  /** the formula's calculation, line by line */
+  breakdown: { label: string; detail?: string; amount: number }[];
+  /** the formula's total at the time (the line price may differ: a discount) */
+  listPrice: number;
+  /** small picture of the configuration (JPEG data URL) */
+  image?: string;
+}
+
 export interface Quote {
   id: string;
   /** e.g. "Q-2026-031" */
   number: string;
   inquiryId?: string;
   customer: { name: string; company: string; email: string; phone: string };
-  lines: { productId?: string; title: string; qty: number; price: number }[];
+  lines: { productId?: string; title: string; qty: number; price: number; config?: QuoteConfig }[];
   validUntil: string;
   terms?: L10n;
   version: number;
-  status: 'draft' | 'sent' | 'accepted' | 'declined' | 'converted';
+  /**
+   * draft → (agent) pending → (manager) approved → sent → accepted / declined → converted.
+   * A manager may send a draft directly; a change to an offer puts it back to draft.
+   */
+  status: 'draft' | 'pending' | 'approved' | 'sent' | 'accepted' | 'declined' | 'converted';
   createdAt: string;
   orderId?: string;
   /** Staff id */
   owner?: string;
+  /** The agent's note to management when asking for approval */
+  requestNote?: string;
+  /** The last decision of management on this offer */
+  approval?: { decision: 'approved' | 'returned'; by: string; at: string; note?: string };
 }
 
 /* ---------------- Navigation & content models (PDF p.36) ---------------- */

@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { ArrowUpRight, CheckCircle2, FileText, Lock, PackagePlus, Plus, RotateCcw, Send, ShoppingBag, Trash2, X, XCircle } from 'lucide-react';
+import { ArrowUpRight, Box, CheckCircle2, CornerUpLeft, FileText, Hourglass, Lock, PackagePlus, Plus, Printer, RotateCcw, Send, ShieldCheck, ShoppingBag, Trash2, Undo2, X, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/misc';
 import { Card, PageHeader, SaveBar, Thumb, confirmDialog } from '@/admin/components/kit';
@@ -9,21 +9,24 @@ import { L10nInput } from '@/admin/components/L10nInput';
 import { adm } from '@/admin/i18n';
 import { defineDict, lt, useDict, useL, useLang } from '@/i18n';
 import { useDb } from '@/store/db';
+import { useUi } from '@/store/ui';
+import { resolveFormula } from '@/lib/priceFormula';
+import { href } from '@/lib/paths';
 import { useCan, useCurrentStaff, useSettings } from '@/store/hooks';
 import { basePrice } from '@/lib/pricing';
 import { date, dateTime, money, unitLabel } from '@/lib/format';
-import type { L10n, Quote } from '@/lib/types';
+import type { Quote } from '@/lib/types';
 import { cn, round2, uid } from '@/lib/utils';
 import { same, useFollowStored, useUnsavedGuard } from '@/admin/components/editorial/hooks';
 import { cx } from './i18n';
 import { CInput, CSelect, Chip } from './fields';
 import { QuoteStatusPill, StaffAvatar, useNoPermText } from './atoms';
 import { ProductPicker } from './ProductPicker';
-import { daysLeft, draftFromQuote, isoDayFromNow, nextQuoteNumber, quoteOwners, quoteState, quoteTotals } from './model';
+import { DEFAULT_TERMS, daysLeft, draftFromQuote, isoDayFromNow, lineDiscount, maxDiscount, nextQuoteNumber, quoteOwners, quoteState, quoteTotals, seesAllQuotes } from './model';
 
 const T = defineDict({
   de: {
-    newTitle: 'Neues B2B-Angebot',
+    newTitle: 'Neues Angebot',
     lines: 'Positionen',
     col_item: 'Produkt / Beschreibung',
     col_qty: 'Menge',
@@ -81,7 +84,7 @@ const T = defineDict({
     convertTitle: 'In Bestellung umwandeln?',
     convertText: 'Es wird der Bestellentwurf {draft} mit den Positionen und vereinbarten Preisen des Angebots ({total}) erstellt. Das Angebot wird gesperrt.',
     convertedToast: 'Bestellentwurf {number} erstellt',
-    draftNote: 'Aus B2B-Angebot {number} (v{v}), angenommen am {date}.',
+    draftNote: 'Aus Angebot {number} (v{v}), angenommen am {date}.',
     reopenedToast: 'Angebot als Version {v} wieder geöffnet',
     savedNew: 'Angebot {number} erstellt',
     saved: 'Als Version {v} gespeichert',
@@ -97,12 +100,44 @@ const T = defineDict({
     deleteText: 'Der Angebotsentwurf wird dauerhaft entfernt.',
     deleted: 'Angebot gelöscht',
     notFound: 'Angebot nicht gefunden',
-    notFoundText: 'Es wurde möglicherweise gelöscht. Kehren Sie zur Liste der B2B-Angebote zurück.',
+    notFoundText: 'Es wurde möglicherweise gelöscht. Kehren Sie zur Liste der Angebote zurück.',
     back: 'Zurück zu den Angeboten',
+    submit: 'Zur Freigabe einreichen',
+    submitTitle: 'Angebot {number} zur Freigabe einreichen?',
+    submitText: 'Das Management prüft Konfiguration und Preis. Nach der Freigabe können Sie das Angebot an den Kunden senden.',
+    noteLabel: 'Notiz für das Management (optional)',
+    submittedToast: 'Zur Freigabe eingereicht',
+    withdraw: 'Zurückziehen',
+    withdrawnToast: 'Angebot zurückgezogen — wieder ein Entwurf',
+    approve: 'Freigeben',
+    approveTitle: 'Angebot {number} freigeben?',
+    approveText: 'Wert {total}. Danach kann das Angebot an den Kunden gesendet werden.',
+    approveNote: 'Notiz für den Berater (optional)',
+    approvedToast: 'Angebot freigegeben',
+    returnBtn: 'Zurückgeben',
+    returnTitle: 'Angebot {number} zurückgeben?',
+    returnText: 'Der Berater sieht Ihre Notiz und passt das Angebot an.',
+    returnNote: 'Was soll geändert werden?',
+    returnedToast: 'Angebot an den Berater zurückgegeben',
+    b_pending: 'Wartet auf Freigabe durch das Management',
+    b_pendingBy: 'Eingereicht von {name}',
+    b_approved: 'Freigegeben von {name} am {date} — kann an den Kunden gesendet werden.',
+    b_returned: 'Zurückgegeben von {name} am {date}',
+    b_discount: 'Rabatt von {n} % auf den Formelpreis — über der Grenze von {max} % für Berater.',
+    needApproval: 'Angebote von Beratern gibt das Management frei, bevor sie an den Kunden gehen.',
+    savedResubmit: 'Als Version {v} gespeichert — reichen Sie es erneut zur Freigabe ein',
+    configure3d: '3D-Konfigurator',
+    open3d: 'In 3D öffnen',
+    formulaPrice: 'Formelpreis {price}',
+    discountPct: 'Rabatt {n} %',
+    details: 'Konfiguration & Kalkulation',
+    configuration: 'Konfiguration',
+    calculation: 'Kalkulation',
+    print: 'Drucken / PDF',
     remove: 'Position entfernen',
   },
   sq: {
-    newTitle: 'Ofertë e re B2B',
+    newTitle: 'Ofertë e re',
     lines: 'Linjat',
     col_item: 'Produkti / përshkrimi',
     col_qty: 'Sasia',
@@ -160,7 +195,7 @@ const T = defineDict({
     convertTitle: 'Të konvertohet në porosi?',
     convertText: 'Krijohet draft-porosia {draft} me linjat dhe çmimet e rëna dakord të ofertës ({total}). Oferta kyçet.',
     convertedToast: 'U krijua draft-porosia {number}',
-    draftNote: 'Nga oferta B2B {number} (v{v}), e pranuar më {date}.',
+    draftNote: 'Nga oferta {number} (v{v}), e pranuar më {date}.',
     reopenedToast: 'Oferta u rihap si versioni {v}',
     savedNew: 'Oferta {number} u krijua',
     saved: 'U ruajt si versioni {v}',
@@ -176,12 +211,44 @@ const T = defineDict({
     deleteText: 'Drafti i ofertës do të hiqet përgjithmonë.',
     deleted: 'Oferta u fshi',
     notFound: 'Oferta nuk u gjet',
-    notFoundText: 'Mund të jetë fshirë. Kthehuni te lista e ofertave B2B.',
+    notFoundText: 'Mund të jetë fshirë. Kthehuni te lista e ofertave.',
     back: 'Kthehu te ofertat',
+    submit: 'Dërgo për miratim',
+    submitTitle: 'Të dërgohet oferta {number} për miratim?',
+    submitText: 'Menaxhmenti e shqyrton konfigurimin dhe çmimin. Pas miratimit mund t’ia dërgoni ofertën klientit.',
+    noteLabel: 'Shënim për menaxhmentin (opsional)',
+    submittedToast: 'U dërgua për miratim',
+    withdraw: 'Tërhiqe',
+    withdrawnToast: 'Oferta u tërhoq — është përsëri draft',
+    approve: 'Mirato',
+    approveTitle: 'Të miratohet oferta {number}?',
+    approveText: 'Vlera {total}. Pas miratimit oferta mund t’i dërgohet klientit.',
+    approveNote: 'Shënim për agjentin (opsional)',
+    approvedToast: 'Oferta u miratua',
+    returnBtn: 'Ktheje mbrapsht',
+    returnTitle: 'Të kthehet oferta {number}?',
+    returnText: 'Agjenti e sheh shënimin tuaj dhe e përshtat ofertën.',
+    returnNote: 'Çfarë duhet ndryshuar?',
+    returnedToast: 'Oferta iu kthye agjentit',
+    b_pending: 'Në pritje të miratimit nga menaxhmenti',
+    b_pendingBy: 'Dërguar nga {name}',
+    b_approved: 'Miratuar nga {name} më {date} — mund t’i dërgohet klientit.',
+    b_returned: 'Kthyer nga {name} më {date}',
+    b_discount: 'Zbritje {n}% nga çmimi i formulës — mbi kufirin {max}% për agjentët.',
+    needApproval: 'Ofertat e agjentëve i miraton menaxhmenti para se t’i dërgohen klientit.',
+    savedResubmit: 'U ruajt si version {v} — dërgojeni përsëri për miratim',
+    configure3d: 'Konfiguratori 3D',
+    open3d: 'Hap në 3D',
+    formulaPrice: 'Çmimi i formulës {price}',
+    discountPct: 'Zbritje {n}%',
+    details: 'Konfigurimi & kalkulimi',
+    configuration: 'Konfigurimi',
+    calculation: 'Kalkulimi',
+    print: 'Printo / PDF',
     remove: 'Hiq linjën',
   },
   en: {
-    newTitle: 'New B2B quote',
+    newTitle: 'New quote',
     lines: 'Lines',
     col_item: 'Product / description',
     col_qty: 'Qty',
@@ -239,7 +306,7 @@ const T = defineDict({
     convertTitle: 'Convert to an order?',
     convertText: 'Creates draft order {draft} with the lines and agreed prices of the quote ({total}). The quote gets locked.',
     convertedToast: 'Draft order {number} created',
-    draftNote: 'From B2B quote {number} (v{v}), accepted on {date}.',
+    draftNote: 'From quote {number} (v{v}), accepted on {date}.',
     reopenedToast: 'Quote reopened as version {v}',
     savedNew: 'Quote {number} created',
     saved: 'Saved as version {v}',
@@ -255,17 +322,44 @@ const T = defineDict({
     deleteText: 'The draft quote will be removed permanently.',
     deleted: 'Quote deleted',
     notFound: 'Quote not found',
-    notFoundText: 'It may have been deleted. Go back to the B2B quotes list.',
+    notFoundText: 'It may have been deleted. Go back to the quotes list.',
     back: 'Back to quotes',
+    submit: 'Submit for approval',
+    submitTitle: 'Submit quote {number} for approval?',
+    submitText: 'Management reviews the configuration and the price. Once approved you can send the quote to the client.',
+    noteLabel: 'Note for management (optional)',
+    submittedToast: 'Submitted for approval',
+    withdraw: 'Withdraw',
+    withdrawnToast: 'Quote withdrawn — it is a draft again',
+    approve: 'Approve',
+    approveTitle: 'Approve quote {number}?',
+    approveText: 'Value {total}. Once approved the quote can be sent to the client.',
+    approveNote: 'Note for the agent (optional)',
+    approvedToast: 'Quote approved',
+    returnBtn: 'Return',
+    returnTitle: 'Return quote {number}?',
+    returnText: 'The agent sees your note and adjusts the quote.',
+    returnNote: 'What should change?',
+    returnedToast: 'Quote returned to the agent',
+    b_pending: 'Waiting for management approval',
+    b_pendingBy: 'Submitted by {name}',
+    b_approved: 'Approved by {name} on {date} — ready to send to the client.',
+    b_returned: 'Returned by {name} on {date}',
+    b_discount: 'Discount of {n}% on the formula price — above the {max}% limit for agents.',
+    needApproval: 'Agents’ quotes are approved by management before they go to the client.',
+    savedResubmit: 'Saved as version {v} — submit it for approval again',
+    configure3d: '3D configurator',
+    open3d: 'Open in 3D',
+    formulaPrice: 'Formula price {price}',
+    discountPct: 'Discount {n}%',
+    details: 'Configuration & calculation',
+    configuration: 'Configuration',
+    calculation: 'Calculation',
+    print: 'Print / PDF',
     remove: 'Remove line',
   },
 });
 
-const DEFAULT_TERMS: L10n = {
-  de: 'Preise inkl. MwSt. 40 % Anzahlung, Restbetrag nach Montage. Lieferzeit 4–6 Wochen ab Auftragsbestätigung.',
-  sq: 'Çmimet përfshijnë TVSH-në. Avans 40%, pjesa tjetër pas montimit. Afati i dërgesës 4–6 javë nga konfirmimi.',
-  en: 'Prices include VAT. 40% deposit, balance on installation. Lead time 4–6 weeks from confirmation.',
-};
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 type Line = Quote['lines'][number];
 /** Everything the customer sees — a change here bumps the version (the owner is internal). */
@@ -282,6 +376,7 @@ export function QuoteEditor({ id, inquiryId }: { id: string; inquiryId?: string 
   const can = useCan();
   const noPerm = useNoPermText();
   const me = useCurrentStaff();
+  const role = useUi((s) => s.adminRole);
   const settings = useSettings();
   const quotes = useDb((s) => s.quotes);
   const products = useDb((s) => s.products);
@@ -291,7 +386,8 @@ export function QuoteEditor({ id, inquiryId }: { id: string; inquiryId?: string 
   const audit = useDb((s) => s.audit);
 
   const isNew = id === 'new';
-  const saved = isNew ? undefined : quotes.find((x) => x.id === id);
+  // a sales agent works on their own offers; management sees all of them
+  const saved = isNew ? undefined : quotes.find((x) => x.id === id && (seesAllQuotes(role) || !x.owner || x.owner === me?.id));
   const inquiry = inquiries.find((x) => x.id === (saved?.inquiryId ?? inquiryId ?? ''));
   const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const owners = useMemo(() => quoteOwners(staff), [staff]);
@@ -330,7 +426,7 @@ export function QuoteEditor({ id, inquiryId }: { id: string; inquiryId?: string 
   if (!isNew && !saved) {
     return (
       <div className="animate-fade-in">
-        <PageHeader back="/admin/kontakti/ponude" breadcrumbs={[{ label: ta('nav_contacts'), to: '/admin/kontakti' }, { label: ta('nav_quotes'), to: '/admin/kontakti/ponude' }]} title={t('notFound')} />
+        <PageHeader back="/admin/kontakti/ponude" breadcrumbs={[ta('nav_sales'), { label: ta('nav_quotes'), to: '/admin/kontakti/ponude' }]} title={t('notFound')} />
         <Card>
           <EmptyState icon={<FileText className="h-6 w-6" />} title={t('notFound')} text={t('notFoundText')} action={<Link to="/admin/kontakti/ponude" className="text-[13px] font-semibold text-ink underline underline-offset-2">{t('back')}</Link>} />
         </Card>
@@ -350,6 +446,10 @@ export function QuoteEditor({ id, inquiryId }: { id: string; inquiryId?: string 
   const totals = quoteTotals(draft.lines, settings.vatRate);
   const left = daysLeft(draft.validUntil, now);
   const linkedDraft = saved?.orderId ? drafts.find((d) => d.id === saved.orderId) : undefined;
+  // how far a line may go below the price the formula calculated without management looking at it
+  const maxPct = resolveFormula(settings.priceFormula).maxDiscountPct;
+  const biggest = maxDiscount(draft.lines);
+  const overLimit = biggest > maxPct;
 
   const db = () => useDb.getState();
   const patch = (p: Partial<Quote>) => setDraft((d) => ({ ...d, ...p }));
@@ -390,9 +490,11 @@ export function QuoteEditor({ id, inquiryId }: { id: string; inquiryId?: string 
     const bump = contentDirty;
     const resend = bump && saved.status !== 'draft';
     const next: Quote = { ...clean(draft), version: bump ? saved.version + 1 : saved.version, status: resend ? 'draft' : saved.status };
+    // what management approved was the old version
+    if (resend && next.approval?.decision === 'approved') delete next.approval;
     db().upsert('quotes', next);
     setDraft(structuredClone(next));
-    toast.success(bump ? t(resend ? 'savedResend' : 'saved', { v: next.version }) : t('savedSame'));
+    toast.success(bump ? t(resend ? (canSend ? 'savedResend' : 'savedResubmit') : 'saved', { v: next.version }) : t('savedSame'));
   };
   const discard = () => {
     if (isNew) {
@@ -424,6 +526,65 @@ export function QuoteEditor({ id, inquiryId }: { id: string; inquiryId?: string 
     setStatus('sent');
     db().logAudit({ action: 'send', object: 'quote', objectId: saved.id, detail: `${saved.number} v${saved.version}` });
     toast.success(t('sentToast', { number: saved.number, v: saved.version, email }));
+  };
+  /** A dialog with a note field (the note is optional). */
+  const askNote = async (title: string, text: string, label: string, confirmLabel: string) => {
+    let note = '';
+    const ok = await confirmDialog({
+      title,
+      text: (
+        <span className="block">
+          {text}
+          <textarea rows={3} aria-label={label} placeholder={label} onChange={(e) => (note = e.target.value)} className="mt-3 block w-full rounded-lg border border-line bg-white px-3 py-2 text-[13.5px] text-ink outline-none focus:border-ink/40" />
+        </span>
+      ),
+      confirmLabel,
+      danger: false,
+    });
+    return ok ? note.trim() : null;
+  };
+  const submit = async () => {
+    if (!saved || !validate()) return;
+    const note = await askNote(t('submitTitle', { number: saved.number }), t('submitText'), t('noteLabel'), t('submit'));
+    if (note == null) return;
+    setStatus('pending', { requestNote: note || undefined, approval: undefined });
+    db().logAudit({ action: 'status', object: 'quote', objectId: saved.id, detail: `${saved.number}: ${saved.status} → pending` });
+    toast.success(t('submittedToast'));
+  };
+  const withdraw = () => {
+    if (!saved) return;
+    setStatus('draft');
+    db().logAudit({ action: 'status', object: 'quote', objectId: saved.id, detail: `${saved.number}: pending → draft` });
+    toast.success(t('withdrawnToast'));
+  };
+  const approve = async () => {
+    if (!saved) return;
+    const note = await askNote(t('approveTitle', { number: saved.number }), t('approveText', { total: money(quoteTotals(saved.lines, settings.vatRate).total, lang) }), t('approveNote'), t('approve'));
+    if (note == null) return;
+    setStatus('approved', { approval: { decision: 'approved', by: me?.id ?? 'admin', at: new Date().toISOString(), ...(note ? { note } : {}) } });
+    db().logAudit({ action: 'status', object: 'quote', objectId: saved.id, detail: `${saved.number}: pending → approved` });
+    toast.success(t('approvedToast'));
+  };
+  const giveBack = async () => {
+    if (!saved) return;
+    const note = await askNote(t('returnTitle', { number: saved.number }), t('returnText'), t('returnNote'), t('returnBtn'));
+    if (note == null) return;
+    setStatus('draft', { approval: { decision: 'returned', by: me?.id ?? 'admin', at: new Date().toISOString(), ...(note ? { note } : {}) } });
+    db().logAudit({ action: 'status', object: 'quote', objectId: saved.id, detail: `${saved.number}: pending → draft` });
+    toast.success(t('returnedToast'));
+  };
+  /** Configure a new line in 3D, or reopen a configured one. A new offer is stored first, so the line has a home. */
+  const open3d = (i?: number) => {
+    let target = saved?.id;
+    if (isNew) {
+      const q: Quote = { ...clean(draft), id: uid('q'), number: nextQuoteNumber(db().quotes), createdAt: new Date().toISOString(), version: 1, status: 'draft' };
+      db().upsert('quotes', q);
+      target = q.id;
+    }
+    if (!target) return;
+    const cfg = i != null ? draft.lines[i]?.config : undefined;
+    allowNav();
+    navigate(`/admin/shitje/konfigurator?offer=${target}${cfg && i != null ? `&line=${i}&system=${cfg.system}&c=${cfg.code}` : ''}`);
   };
   const accept = () => {
     if (!saved) return;
@@ -483,7 +644,7 @@ export function QuoteEditor({ id, inquiryId }: { id: string; inquiryId?: string 
           <ActionBtn {...gate(canEdit)} icon={<XCircle className="h-4 w-4" />} onClick={decline}>
             {t('decline')}
           </ActionBtn>
-          <ActionBtn {...gate(canSend)} icon={<Send className="h-4 w-4" />} onClick={send}>
+          <ActionBtn {...gate(canEdit)} icon={<Send className="h-4 w-4" />} onClick={send}>
             {t('resend')}
           </ActionBtn>
           <ActionBtn primary {...gate(canEdit)} icon={<CheckCircle2 className="h-4 w-4" />} onClick={accept}>
@@ -491,8 +652,38 @@ export function QuoteEditor({ id, inquiryId }: { id: string; inquiryId?: string 
           </ActionBtn>
         </>
       )}
-      {state === 'draft' && (
-        <ActionBtn primary {...gate(canSend)} icon={<Send className="h-4 w-4" />} onClick={send}>
+      {saved && (
+        <ActionBtn icon={<Printer className="h-4 w-4" />} onClick={() => window.open(href(`/admin/oferta/${saved.id}`), '_blank', 'noopener')}>
+          <span className="max-sm:hidden">{t('print')}</span>
+        </ActionBtn>
+      )}
+      {state === 'draft' &&
+        (canSend ? (
+          <ActionBtn primary {...gate(canSend)} icon={<Send className="h-4 w-4" />} onClick={send}>
+            {t('send')}
+          </ActionBtn>
+        ) : (
+          <ActionBtn primary {...gate(canEdit)} icon={<ShieldCheck className="h-4 w-4" />} onClick={submit}>
+            {t('submit')}
+          </ActionBtn>
+        ))}
+      {state === 'pending' &&
+        (canSend ? (
+          <>
+            <ActionBtn {...gate(canSend)} icon={<CornerUpLeft className="h-4 w-4" />} onClick={giveBack}>
+              {t('returnBtn')}
+            </ActionBtn>
+            <ActionBtn primary {...gate(canSend)} icon={<ShieldCheck className="h-4 w-4" />} onClick={approve}>
+              {t('approve')}
+            </ActionBtn>
+          </>
+        ) : (
+          <ActionBtn {...gate(canEdit)} icon={<Undo2 className="h-4 w-4" />} onClick={withdraw}>
+            {t('withdraw')}
+          </ActionBtn>
+        ))}
+      {state === 'approved' && (
+        <ActionBtn primary {...gate(canEdit)} icon={<Send className="h-4 w-4" />} onClick={send}>
           {t('send')}
         </ActionBtn>
       )}
@@ -528,14 +719,14 @@ export function QuoteEditor({ id, inquiryId }: { id: string; inquiryId?: string 
   const statusDetail = (detail?: string) => {
     const m = /→\s*(\w+)$/.exec(detail ?? '');
     const s = m?.[1];
-    return s && ['draft', 'sent', 'accepted', 'declined', 'converted'].includes(s) ? tx(`q_${s as 'draft'}`) : undefined;
+    return s && ['draft', 'pending', 'approved', 'sent', 'accepted', 'declined', 'converted'].includes(s) ? tx(`q_${s as 'draft'}`) : undefined;
   };
 
   return (
     <div className="animate-fade-in pb-24">
       <PageHeader
         back="/admin/kontakti/ponude"
-        breadcrumbs={[{ label: ta('nav_contacts'), to: '/admin/kontakti' }, { label: ta('nav_quotes'), to: '/admin/kontakti/ponude' }, isNew ? t('newTitle') : saved!.number]}
+        breadcrumbs={[ta('nav_sales'), { label: ta('nav_quotes'), to: '/admin/kontakti/ponude' }, isNew ? t('newTitle') : saved!.number]}
         title={isNew ? t('newTitle') : saved!.number}
         badge={
           !isNew && (
@@ -556,6 +747,37 @@ export function QuoteEditor({ id, inquiryId }: { id: string; inquiryId?: string 
         </div>
       )}
 
+      {saved && (state === 'pending' || state === 'approved' || (state === 'draft' && (saved.approval?.decision === 'returned' || !canSend))) && (
+        <div className={cn('mb-4 flex items-start gap-2.5 rounded-xl border px-4 py-3 text-[13px]', state === 'pending' || saved.approval?.decision === 'returned' ? 'border-amber-300/70 bg-amber-50 text-amber-950' : 'border-line bg-white text-ink-soft')}>
+          {state === 'pending' ? <Hourglass className="mt-0.5 h-4 w-4 shrink-0" /> : state === 'approved' ? <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" /> : saved.approval?.decision === 'returned' ? <CornerUpLeft className="mt-0.5 h-4 w-4 shrink-0" /> : <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-muted" />}
+          <div className="min-w-0 space-y-0.5">
+            {state === 'pending' && (
+              <>
+                <div className="font-semibold">
+                  {t('b_pending')}
+                  {saved.owner && <span className="font-normal"> · {t('b_pendingBy', { name: staffName(saved.owner) })}</span>}
+                </div>
+                {saved.requestNote && <p className="whitespace-pre-line">„{saved.requestNote}“</p>}
+              </>
+            )}
+            {state === 'approved' && saved.approval && (
+              <>
+                <div className="font-semibold text-ink">{t('b_approved', { name: staffName(saved.approval.by), date: date(saved.approval.at, lang) })}</div>
+                {saved.approval.note && <p className="whitespace-pre-line">„{saved.approval.note}“</p>}
+              </>
+            )}
+            {state === 'draft' && saved.approval?.decision === 'returned' && (
+              <>
+                <div className="font-semibold">{t('b_returned', { name: staffName(saved.approval.by), date: date(saved.approval.at, lang) })}</div>
+                {saved.approval.note && <p className="whitespace-pre-line">„{saved.approval.note}“</p>}
+              </>
+            )}
+            {state === 'draft' && saved.approval?.decision !== 'returned' && <div>{t('needApproval')}</div>}
+            {(state === 'pending' || state === 'draft') && overLimit && <div className="font-semibold">{t('b_discount', { n: biggest, max: maxPct })}</div>}
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-5">
         <div className="min-w-0 space-y-4">
           {/* Lines */}
@@ -565,6 +787,11 @@ export function QuoteEditor({ id, inquiryId }: { id: string; inquiryId?: string 
             actions={
               !locked && (
                 <>
+                  <span title={!isNew && dirty ? t('saveFirst') : undefined}>
+                    <Button variant="primary" shape="rounded" size="xs" icon={<Box className="h-3.5 w-3.5" />} disabled={!isNew && dirty} onClick={() => open3d()}>
+                      {t('configure3d')}
+                    </Button>
+                  </span>
                   <Button variant="outline" shape="rounded" size="xs" icon={<PackagePlus className="h-3.5 w-3.5" />} onClick={() => setPicker(true)}>
                     {t('fromCatalog')}
                   </Button>
@@ -589,10 +816,12 @@ export function QuoteEditor({ id, inquiryId }: { id: string; inquiryId?: string 
                 <ul className="divide-y divide-line/70">
                   {draft.lines.map((line, i) => {
                     const p = line.productId ? productById.get(line.productId) : undefined;
+                    const cfg = line.config;
+                    const disc = lineDiscount(line);
                     return (
                       <li key={i} className="grid grid-cols-[minmax(0,1fr)_32px] items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-5 md:grid-cols-[minmax(0,1fr)_92px_120px_110px_32px]">
                         <div className="flex min-w-0 items-center gap-3">
-                          {p ? <Thumb src={p.images[0]} className="h-10 w-10 rounded-md" /> : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md border border-dashed border-ink/20 text-muted"><FileText className="h-4 w-4" /></span>}
+                          {cfg?.image ? <Thumb src={cfg.image} className="h-10 w-[54px] rounded-md" /> : p ? <Thumb src={p.images[0]} className="h-10 w-10 rounded-md" /> : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-md border border-dashed border-ink/20 text-muted"><FileText className="h-4 w-4" /></span>}
                           <div className="min-w-0 flex-1">
                             {locked ? (
                               <div className="truncate text-[13.5px] font-semibold text-ink">{line.title}</div>
@@ -618,6 +847,49 @@ export function QuoteEditor({ id, inquiryId }: { id: string; inquiryId?: string 
                             <span className="text-[13.5px] font-semibold tabular-nums text-ink">{money(round2(line.qty * line.price), lang)}</span>
                           </div>
                         </div>
+                        {cfg && (
+                          <div className="order-last col-span-full md:pl-[66px]">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-muted">
+                              <span>{t('formulaPrice', { price: money(cfg.listPrice, lang) })}</span>
+                              {disc > 0 && <span className={cn('font-semibold', disc > maxPct ? 'text-amber-800' : 'text-ink-soft')}>{t('discountPct', { n: disc })}</span>}
+                              {!locked && (
+                                <button type="button" onClick={() => open3d(i)} disabled={dirty} title={dirty ? t('saveFirst') : undefined} className="inline-flex items-center gap-1 font-semibold text-ink-soft underline decoration-ink/20 underline-offset-2 hover:text-ink disabled:opacity-50">
+                                  <Box className="h-3.5 w-3.5" /> {t('open3d')}
+                                </button>
+                              )}
+                            </div>
+                            <details className="group mt-1.5">
+                              <summary className="cursor-pointer text-[12px] font-semibold text-ink-soft hover:text-ink">{t('details')}</summary>
+                              <div className="mt-2 grid gap-3 rounded-lg bg-canvas/60 p-3 text-[12.5px] sm:grid-cols-2">
+                                <dl className="space-y-1">
+                                  <div className="mb-1 text-[11px] font-bold uppercase tracking-wider text-muted">{t('configuration')}</div>
+                                  {cfg.summary.map(([k, v]) => (
+                                    <div key={k} className="flex justify-between gap-3">
+                                      <dt className="text-muted">{k}</dt>
+                                      <dd className="text-right text-ink">{v}</dd>
+                                    </div>
+                                  ))}
+                                </dl>
+                                <dl className="space-y-1">
+                                  <div className="mb-1 text-[11px] font-bold uppercase tracking-wider text-muted">{t('calculation')}</div>
+                                  {cfg.breakdown.map((b, k) => (
+                                    <div key={k} className="flex justify-between gap-3">
+                                      <dt className="min-w-0 text-muted">
+                                        {b.label}
+                                        {b.detail && <span className="ml-1 opacity-70">({b.detail})</span>}
+                                      </dt>
+                                      <dd className="shrink-0 tabular-nums text-ink">{money(b.amount, lang)}</dd>
+                                    </div>
+                                  ))}
+                                  <div className="flex justify-between gap-3 border-t border-line pt-1 font-semibold text-ink">
+                                    <dt>{t('total')}</dt>
+                                    <dd className="tabular-nums">{money(cfg.listPrice, lang)}</dd>
+                                  </div>
+                                </dl>
+                              </div>
+                            </details>
+                          </div>
+                        )}
                       </li>
                     );
                   })}
@@ -691,7 +963,7 @@ export function QuoteEditor({ id, inquiryId }: { id: string; inquiryId?: string 
                   v{isNew ? 1 : contentDirty && saved ? saved.version + 1 : draft.version}
                 </span>
               </div>
-              <CSelect label={t('owner')} value={draft.owner ?? ''} onChange={(e) => patch({ owner: e.target.value || undefined })} disabled={!canEdit || saved?.status === 'converted'}>
+              <CSelect label={t('owner')} value={draft.owner ?? ''} onChange={(e) => patch({ owner: e.target.value || undefined })} disabled={!canEdit || !canSend || saved?.status === 'converted'}>
                 {owners.map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.name}
