@@ -662,11 +662,11 @@ export function QuoteEditor({ id, inquiryId }: { id: string; inquiryId?: string 
           <ActionBtn primary {...gate(canSend)} icon={<Send className="h-4 w-4" />} onClick={send}>
             {t('send')}
           </ActionBtn>
-        ) : (
+        ) : canEdit ? (
           <ActionBtn primary {...gate(canEdit)} icon={<ShieldCheck className="h-4 w-4" />} onClick={submit}>
             {t('submit')}
           </ActionBtn>
-        ))}
+        ) : null)}
       {state === 'pending' &&
         (canSend ? (
           <>
@@ -677,11 +677,11 @@ export function QuoteEditor({ id, inquiryId }: { id: string; inquiryId?: string 
               {t('approve')}
             </ActionBtn>
           </>
-        ) : (
+        ) : canEdit ? (
           <ActionBtn {...gate(canEdit)} icon={<Undo2 className="h-4 w-4" />} onClick={withdraw}>
             {t('withdraw')}
           </ActionBtn>
-        ))}
+        ) : null)}
       {state === 'approved' && (
         <ActionBtn primary {...gate(canEdit)} icon={<Send className="h-4 w-4" />} onClick={send}>
           {t('send')}
@@ -747,7 +747,7 @@ export function QuoteEditor({ id, inquiryId }: { id: string; inquiryId?: string 
         </div>
       )}
 
-      {saved && (state === 'pending' || state === 'approved' || (state === 'draft' && (saved.approval?.decision === 'returned' || !canSend))) && (
+      {saved && (state === 'pending' || state === 'approved' || (state === 'draft' && (saved.approval?.decision === 'returned' || (canEdit && !canSend)))) && (
         <div className={cn('mb-4 flex items-start gap-2.5 rounded-xl border px-4 py-3 text-[13px]', state === 'pending' || saved.approval?.decision === 'returned' ? 'border-amber-300/70 bg-amber-50 text-amber-950' : 'border-line bg-white text-ink-soft')}>
           {state === 'pending' ? <Hourglass className="mt-0.5 h-4 w-4 shrink-0" /> : state === 'approved' ? <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" /> : saved.approval?.decision === 'returned' ? <CornerUpLeft className="mt-0.5 h-4 w-4 shrink-0" /> : <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-muted" />}
           <div className="min-w-0 space-y-0.5">

@@ -437,6 +437,8 @@ export default function Builder3DPage({ sales }: { sales?: SalesMode }) {
     setSaving(true);
     const shot = viewerRef.current?.snapshot();
     const image = shot ? await thumbnail(shot) : undefined;
+    // the picture is taken: the view rests, so the offer screen that opens next has the processor to itself
+    setRotate(false);
     const quoted = products.find((p) => p.id === quoteProductId);
     const size = [state.w, system.dims.d ? state.d : state.h].join(' × ') + ' cm';
     sales.onSave({
@@ -452,7 +454,7 @@ export default function Builder3DPage({ sales }: { sales?: SalesMode }) {
         ...(image ? { image } : {}),
       },
     });
-    setSaving(false);
+    // stays busy: the offer opens next (its screen may still be loading), a second click must not add the line twice
   };
   const breakdown = (
     <dl className="space-y-1 text-[12.5px]">
@@ -887,7 +889,7 @@ export default function Builder3DPage({ sales }: { sales?: SalesMode }) {
               </div>
             )}
             {sales ? (
-              <Button variant="light" size="lg" className="w-full" onClick={saveToOffer} disabled={saving} iconRight={<ArrowRight className="h-4 w-4" />}>
+              <Button variant="light" size="lg" className="w-full" onClick={saveToOffer} loading={saving} iconRight={<ArrowRight className="h-4 w-4" />}>
                 {sales.actionLabel}
               </Button>
             ) : (
@@ -931,7 +933,7 @@ export default function Builder3DPage({ sales }: { sales?: SalesMode }) {
               </div>
             )}
             {sales ? (
-              <Button variant="light" size={short ? 'sm' : 'md'} onClick={saveToOffer} disabled={saving} iconRight={<ArrowRight className="h-4 w-4" />}>
+              <Button variant="light" size={short ? 'sm' : 'md'} onClick={saveToOffer} loading={saving} iconRight={<ArrowRight className="h-4 w-4" />}>
                 {sales.actionLabel}
               </Button>
             ) : (
@@ -969,7 +971,7 @@ export default function Builder3DPage({ sales }: { sales?: SalesMode }) {
                   <span className="tabular-nums">{money(calc.total, lang, { decimals: false })}</span>
                 </div>
               </div>
-              <Button variant="dark" size="lg" className="w-full" onClick={saveToOffer} disabled={saving} iconRight={<ArrowRight className="h-4 w-4" />}>
+              <Button variant="dark" size="lg" className="w-full" onClick={saveToOffer} loading={saving} iconRight={<ArrowRight className="h-4 w-4" />}>
                 {sales.actionLabel}
               </Button>
             </>

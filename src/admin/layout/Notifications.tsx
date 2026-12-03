@@ -2,11 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType }
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { AnimatePresence, motion } from 'motion/react';
-import { Bell, CalendarClock, CheckCheck, Inbox, ShoppingBag, TimerReset } from 'lucide-react';
+import { Bell, CalendarClock, CheckCheck, Inbox, ShieldCheck, ShoppingBag, TimerReset } from 'lucide-react';
 import { useDict, useL, useLang } from '@/i18n';
 import { adm } from '@/admin/i18n';
 import { useDb } from '@/store/db';
-import { useCan } from '@/store/hooks';
+import { useCan, useCurrentStaff } from '@/store/hooks';
+import { quoteTotals } from '@/admin/components/contacts/model';
 import { dateTime, money, timeAgo } from '@/lib/format';
 import { offerState } from '@/lib/offers';
 import { cn } from '@/lib/utils';
@@ -14,7 +15,7 @@ import { DROPDOWN, useDismiss } from './popover';
 
 const H48 = 48 * 3600 * 1000;
 
-type Kind = 'order' | 'contact' | 'booking' | 'offer';
+type Kind = 'order' | 'contact' | 'booking' | 'offer' | 'quote';
 interface Notif {
   id: string;
   kind: Kind;
@@ -33,6 +34,7 @@ const ICON: Record<Kind, ComponentType<{ className?: string }>> = {
   contact: Inbox,
   booking: CalendarClock,
   offer: TimerReset,
+  quote: ShieldCheck,
 };
 
 /**
@@ -49,6 +51,10 @@ function useNotifications() {
   const bookings = useDb((s) => s.bookings);
   const services = useDb((s) => s.services);
   const offers = useDb((s) => s.offers);
+  const quotes = useDb((s) => s.quotes);
+  const staff = useDb((s) => s.staff);
+  const vatRate = useDb((s) => s.settings.vatRate);
+  const me = useCurrentStaff();
 
   return useMemo(() => {
     const now = Date.now();
@@ -80,10 +86,25 @@ function useNotifications() {
         out.push({ id: o.id, kind: 'offer', group: 'attention', at: o.endsAt, when: dateTime(o.endsAt, lang), to: `/admin/ponude/${o.id}`, title: t('offerEnding', { name: l(o.name), h: Math.max(1, Math.round(left / 3600000)) }), sub: l(o.badge) || l(o.description) });
       }
     }
+    // offers: management sees what waits for its approval, an agent what came back (approved or returned)
+    if (can('quotes', 'publish')) {
+      for (const q of quotes) {
+        if (q.status !== 'pending') continue;
+        const who = [staff.find((m) => m.id === q.owner)?.name, q.customer.company || q.customer.name, money(quoteTotals(q.lines, vatRate).total, lang)].filter(Boolean).join(' · ');
+        out.push({ id: q.id, kind: 'quote', group: 'attention', at: q.createdAt, when: dateTime(q.createdAt, lang), to: `/admin/kontakti/ponude?id=${q.id}`, title: t('quotePending', { n: q.number }), sub: who });
+      }
+    } else if (can('quotes', 'edit')) {
+      for (const q of quotes) {
+        if (q.owner !== me?.id || !q.approval) continue;
+        const back = q.status === 'draft' && q.approval.decision === 'returned';
+        if (q.status !== 'approved' && !back) continue;
+        out.push({ id: q.id, kind: 'quote', group: 'attention', at: q.approval.at, when: dateTime(q.approval.at, lang), to: `/admin/kontakti/ponude?id=${q.id}`, title: t(back ? 'quoteReturned' : 'quoteApproved', { n: q.number }), sub: q.approval.note || q.customer.company || q.customer.name });
+      }
+    }
     const fresh = out.filter((n) => n.group === 'new').sort((a, b) => b.at.localeCompare(a.at));
     const attention = out.filter((n) => n.group === 'attention').sort((a, b) => a.at.localeCompare(b.at));
     return { fresh, attention, total: out.length };
-  }, [orders, inquiries, bookings, services, offers, can, t, l, lang]);
+  }, [orders, inquiries, bookings, services, offers, quotes, staff, vatRate, me, can, t, l, lang]);
 }
 
 /** Toast when a new order arrives (storefront in another tab → cross-tab sync), with a shortcut to it. */

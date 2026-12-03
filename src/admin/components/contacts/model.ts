@@ -246,7 +246,7 @@ export function blankQuote(quotes: Quote[], owner: string | undefined): Quote {
  * The discount a line gives on the price the formula calculated (in %, 0 when it is offered at or above it),
  * and the largest one in an offer — management sets how far an agent may go (Sales → Price formula).
  */
-export const lineDiscount = (l: Quote['lines'][number]) => (l.config && l.config.listPrice > 0 && l.price < l.config.listPrice ? round2((1 - l.price / l.config.listPrice) * 100) : 0);
+export const lineDiscount = (l: Quote['lines'][number]) => (l.config && l.config.listPrice > 0 && l.price < l.config.listPrice ? Math.round((1 - l.price / l.config.listPrice) * 1000) / 10 : 0);
 export const maxDiscount = (lines: Quote['lines']) => lines.reduce((m, l) => Math.max(m, lineDiscount(l)), 0);
 
 /** Whose offers a member of staff sees: sales agents their own, everyone who may release offers all of them. */

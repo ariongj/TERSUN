@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import Builder3DPage, { type SalesMode } from '@/site/builder3d/Builder3DPage';
@@ -67,6 +68,12 @@ export default function SalesConfigurator() {
   const asked = Number(params.get('line') ?? NaN);
   const lineIdx = offer && Number.isInteger(asked) && offer.lines[asked]?.config ? asked : null;
   const locked = !!offer && (offer.status === 'accepted' || offer.status === 'converted');
+
+  // the offer opens right after saving: fetch its screens while the agent configures
+  useEffect(() => {
+    void import('@/admin/layout/AdminLayout');
+    void import('@/admin/pages/Quotes');
+  }, []);
 
   const sales: SalesMode = {
     context: offer
