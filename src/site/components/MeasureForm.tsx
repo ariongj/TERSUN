@@ -4,23 +4,22 @@ import { Button } from '@/components/ui/Button';
 import { Input, Select, Textarea } from '@/components/ui/Field';
 import { defineDict, useDict, useL, useLang } from '@/i18n';
 import { site } from '@/i18n/site';
-import { useDb } from '@/store/db';
+import { sendRequest } from '@/store/webApi';
+import { toast } from 'sonner';
 import { useCategories, useSettings } from '@/store/hooks';
 import { allCities } from '@/lib/pricing';
 import type { InquiryType } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { longDate, timeRange } from '@/admin/components/appointments/dates';
-import { readRules, webSlot } from '@/admin/components/appointments/rules';
 
 /** Booking note on the success screen (CMS v2 — appointments, PDF p.45). */
 const B = defineDict({
-  de: { slot: 'Vorläufiger Termin: {when}', slotHint: 'Der Termin ist noch nicht bestätigt — wir bestätigen ihn telefonisch.' },
-  sq: { slot: 'Termin i përkohshëm: {when}', slotHint: 'Termini është në pritje — do ta konfirmojmë me telefon.' },
-  en: { slot: 'Provisional slot: {when}', slotHint: 'Pending — we will confirm it by phone.' },
+  de: { slot: 'Vorläufiger Termin: {when}', slotHint: 'Der Termin ist noch nicht bestätigt — wir bestätigen ihn telefonisch.', sendFailed: 'Senden fehlgeschlagen — bitte prüfen Sie die Verbindung und versuchen Sie es erneut, oder rufen Sie uns an.' },
+  sq: { slot: 'Termin i përkohshëm: {when}', slotHint: 'Termini është në pritje — do ta konfirmojmë me telefon.', sendFailed: 'Dërgimi dështoi — kontrolloni lidhjen dhe provoni përsëri, ose na telefononi.' },
+  en: { slot: 'Provisional slot: {when}', slotHint: 'Pending — we will confirm it by phone.', sendFailed: 'Sending failed — check your connection and try again, or give us a call.' },
 });
 
 /** Service used for measurement requests from the website. */
-const MEASURE_SERVICE = 'sv-mjerenje';
 
 /** Validation messages are kept as dictionary keys, so they follow a language switch. */
 type ErrKey = 'f_required' | 'f_invalidPhone' | 'f_invalidEmail' | 'f_pastDate';
@@ -62,7 +61,6 @@ export function MeasureForm({
   const l = useL();
   const cats = useCategories();
   const settings = useSettings();
-  const addInquiry = useDb((s) => s.addInquiry);
   const tb = useDict(B);
   const lang = useLang();
   const [form, setForm] = useState({ name: '', phone: '', email: '', city: '', service: defaultService ?? '', date: '', message: defaultMessage ?? '' });
@@ -78,35 +76,6 @@ export function MeasureForm({
   // Service chips by id, labelled in the current language (so a language switch keeps the selection)
   const services = [...cats.map((c) => ({ id: c.id, label: l(c.name) })), { id: 'other', label: t('f_other') }];
   const serviceLabel = services.find((x) => x.id === form.service)?.label ?? '';
-
-  /**
-   * A measurement request with a preferred date also books a PENDING appointment (10:00, or the next free
-   * slot that day) linked to the inquiry. Closed / full day → no booking; the team schedules it by hand.
-   */
-  const bookMeasurement = (inquiryId: string, day: string) => {
-    const st = useDb.getState();
-    const service = st.services.find((x) => x.id === MEASURE_SERVICE) ?? st.services.find((x) => x.location === 'onsite');
-    if (!service) return undefined;
-    const slot = webSlot(day, service, { bookings: st.bookings, services: st.services, rules: readRules(st.settings) });
-    if (!slot?.staffId) return undefined;
-    const res = st.addBooking({
-      serviceId: service.id,
-      staffId: slot.staffId,
-      customerName: form.name.trim(),
-      phone: form.phone.trim(),
-      ...(form.email.trim() ? { email: form.email.trim() } : {}),
-      ...(form.city ? { city: form.city } : {}),
-      start: slot.start,
-      location: service.location ?? 'onsite',
-      inquiryId,
-      note: [serviceLabel, form.message.trim()].filter(Boolean).join(' — ') || undefined,
-      status: 'pending',
-    });
-    if (!res.ok) return undefined;
-    // addBooking marks the inquiry as scheduled + seen — a web request must stay new/unseen in the inbox.
-    st.updateInquiry(inquiryId, { status: 'new', seen: false, scheduledAt: res.booking.start });
-    return { start: res.booking.start, durationMin: res.booking.durationMin };
-  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -125,21 +94,31 @@ export function MeasureForm({
       return;
     }
     setBusy(true);
-    await new Promise((r) => setTimeout(r, 650));
-    const inq = addInquiry({
-      type,
-      name: form.name.trim(),
-      phone: form.phone.trim(),
-      email: form.email.trim() || undefined,
-      city: form.city || undefined,
-      service: serviceLabel || undefined,
-      productId,
-      message: form.message.trim() || '—',
-      preferredDate: form.date || undefined,
-    });
-    const slot = type === 'measurement' && form.date ? bookMeasurement(inq.id, form.date) : undefined;
-    setBusy(false);
-    setSent({ name: form.name.trim().split(' ')[0], phone: form.phone.trim(), slot });
+    try {
+      const [res] = await Promise.all([
+        sendRequest({
+          inquiry: {
+            type,
+            name: form.name.trim(),
+            phone: form.phone.trim(),
+            email: form.email.trim() || undefined,
+            city: form.city || undefined,
+            service: serviceLabel || undefined,
+            productId,
+            message: form.message.trim() || '—',
+            preferredDate: form.date || undefined,
+          },
+          day: type === 'measurement' && form.date ? form.date : undefined,
+        }),
+        new Promise((r) => setTimeout(r, 650)),
+      ]);
+      setSent({ name: form.name.trim().split(' ')[0], phone: form.phone.trim(), slot: res.slot });
+    } catch {
+      toast.error(tb('sendFailed'));
+      return;
+    } finally {
+      setBusy(false);
+    }
     onDone?.();
   };
 

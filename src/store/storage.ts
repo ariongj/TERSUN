@@ -14,6 +14,7 @@ export const safeStorage: StateStorage = {
     }
   },
   setItem: (name, value) => {
+    if (typeof window === 'undefined') return; // the server runs the same store, without a browser
     try {
       window.localStorage.setItem(name, value);
     } catch (err) {

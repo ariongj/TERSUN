@@ -19,6 +19,9 @@ import { useUi } from '@/store/ui';
 import { S } from './strings';
 import { TextField, isEmail } from './fields';
 import { Avatar, Choice, Gate, LinkRow, Panel, StateText } from './ui';
+import { SERVER_MODE } from '@/lib/sync/api';
+import { SRV } from '@/admin/components/server/text';
+import { AccessModal, RevokeIcon, revokeAccess, useLogins } from '@/admin/components/server/TeamAccess';
 
 const ST = defineDict({
   de: {
@@ -244,7 +247,7 @@ function StaffModal({ open, member, onClose }: { open: boolean; member: Staff | 
     setTried(true);
     if (!valid) return;
     upsert('staff', { ...draft, name: draft.name.trim(), email: draft.email.trim().toLowerCase(), phone: draft.phone?.trim() || undefined });
-    toast.success(isNew ? t('memberAdded', { email: draft.email.trim().toLowerCase() }) : t('memberSaved'));
+    toast.success(isNew && !SERVER_MODE ? t('memberAdded', { email: draft.email.trim().toLowerCase() }) : t('memberSaved'));
     onClose();
   };
 
@@ -254,7 +257,7 @@ function StaffModal({ open, member, onClose }: { open: boolean; member: Staff | 
       onClose={onClose}
       size="lg"
       title={isNew ? t('newMember') : t('editMember')}
-      description={isNew ? t('invite') : member?.email}
+      description={isNew ? (SERVER_MODE ? undefined : t('invite')) : member?.email}
       footer={
         <>
           <Button variant="outline" size="sm" shape="rounded" onClick={onClose}>
@@ -424,6 +427,10 @@ export function StaffSection() {
 
   const canEdit = allow('staff', 'edit');
   const canDelete = allow('staff', 'delete');
+  const tv = useDict(SRV, 'admin');
+  const { logins, reload: reloadLogins } = useLogins(SERVER_MODE && canEdit);
+  const [accessFor, setAccessFor] = useState<Staff | null>(null);
+  const mayManage = (m: Staff) => canEdit && (m.role !== 'owner' || me?.role === 'owner');
   const lastSeen = useMemo(() => {
     const m = new Map<string, string>();
     for (const a of audit) if (!m.has(a.actor) || m.get(a.actor)! < a.at) m.set(a.actor, a.at);
@@ -442,7 +449,17 @@ export function StaffSection() {
   };
 
   const access = (m: Staff) =>
-    PRIVILEGED.includes(m.role) ? (
+    SERVER_MODE ? (
+      logins === null ? (
+        <span className="text-[12.5px] text-muted">—</span>
+      ) : logins.has(m.id) ? (
+        <StateText tone="ok">
+          <KeyRound className="-ml-0.5 h-3.5 w-3.5" /> {tv('hasAccess')}
+        </StateText>
+      ) : (
+        <StateText tone="off">{tv('noAccess')}</StateText>
+      )
+    ) : PRIVILEGED.includes(m.role) ? (
       <StateText tone="info">
         <ShieldCheck className="-ml-0.5 h-3.5 w-3.5 text-ink-soft" /> {t('mfa')}
       </StateText>
@@ -454,6 +471,33 @@ export function StaffSection() {
   const status = (m: Staff) => <StateText tone={m.active ? 'ok' : 'off'}>{m.active ? ta('active') : ta('inactive')}</StateText>;
   const rowActions = (m: Staff) => (
     <span className="flex items-center justify-end gap-0.5">
+      {SERVER_MODE && mayManage(m) && (
+        <>
+          <button
+            type="button"
+            onClick={() => setAccessFor(m)}
+            title={logins?.has(m.id) ? tv('resetPassword') : tv('setPassword')}
+            aria-label={`${logins?.has(m.id) ? tv('resetPassword') : tv('setPassword')}: ${m.name}`}
+            className={cn('flex h-8 items-center gap-1.5 rounded-lg px-2 text-[12.5px] font-semibold transition-colors', logins?.has(m.id) ? 'text-muted hover:bg-ink/[0.06] hover:text-ink' : 'bg-ink text-white hover:bg-ink/85')}
+          >
+            <KeyRound className="h-4 w-4" />
+            <span className="hidden lg:inline">{logins?.has(m.id) ? tv('resetPassword') : tv('setPassword')}</span>
+          </button>
+          {logins?.has(m.id) && m.id !== me?.id && (
+            <button
+              type="button"
+              onClick={async () => {
+                if (await revokeAccess(m, tv)) void reloadLogins();
+              }}
+              title={tv('revoke')}
+              aria-label={`${tv('revoke')}: ${m.name}`}
+              className="grid h-8 w-8 place-items-center rounded-lg text-muted transition-colors hover:bg-red-50 hover:text-red-600"
+            >
+              <RevokeIcon className="h-4 w-4" />
+            </button>
+          )}
+        </>
+      )}
       <Gate allowed={canEdit} reason={ts('noPermission')}>
         <button type="button" disabled={!canEdit} onClick={() => openEditor(m)} title={ta('edit')} aria-label={`${ta('edit')}: ${m.name}`} className="grid h-8 w-8 place-items-center rounded-lg text-muted transition-colors hover:bg-ink/[0.06] hover:text-ink disabled:pointer-events-none disabled:opacity-35">
           <Pencil className="h-4 w-4" />
@@ -559,6 +603,7 @@ export function StaffSection() {
       </Panel>
 
       {editing && <StaffModal key={editing.key} open={modalOpen} member={editing.member} onClose={() => setModalOpen(false)} />}
+      {SERVER_MODE && <AccessModal member={accessFor ? (staff.find((x) => x.id === accessFor.id) ?? accessFor) : null} open={!!accessFor} onClose={() => setAccessFor(null)} onSaved={() => void reloadLogins()} />}
     </div>
   );
 }

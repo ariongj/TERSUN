@@ -31,6 +31,7 @@ import CollectionPage from '@/site/pages/CollectionPage';
 import OfferPage from '@/site/pages/OfferPage';
 import NotFound from '@/site/pages/NotFound';
 import RouteError from '@/site/pages/RouteError';
+import { SERVER_MODE } from '@/lib/sync/api';
 
 // 3D builder (lazy — three.js is a separate bundle)
 const Builder3DPage = lazy(() => import('@/site/builder3d/Builder3DPage'));
@@ -98,7 +99,7 @@ function Loader() {
 }
 
 function RequireAuth({ children }: { children: ReactNode }) {
-  const authed = useUi((s) => s.adminAuthed);
+  const authed = useUi((s) => s.adminAuthed && (!SERVER_MODE || !!s.adminUser));
   if (!authed) return <Navigate to="/admin/login" replace />;
   return <>{children}</>;
 }

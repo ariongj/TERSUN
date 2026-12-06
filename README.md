@@ -16,7 +16,14 @@ Live preview: https://ariongj.github.io/TERSUN/
 - **CMS** (`/admin`): orders, quotes, enquiries and bookings, customers, products, collections, discounts, the
   homepage builder with live preview, pages, journal, projects, media and settings.
 
-All data lives in the browser (`localStorage`), so no backend is needed for the preview.
+The GitHub Pages preview keeps its data in the browser (`localStorage`), so it needs no backend. For real use there
+is a **server** (`server/`): one Node.js program with a built-in SQLite database. It provides real staff logins,
+roles enforced on the server, live sync between every device (an agent's iPad and the manager's PC), offline work,
+and daily backups. See **[DEPLOY.md](DEPLOY.md)** (Docker or plain Node, about 10 minutes).
+
+```bash
+npm run build:all && npm start     # http://localhost:3000 · CMS: /admin (first login printed in the log)
+```
 
 ## Run it
 

@@ -172,7 +172,8 @@ const AUDITED: Partial<Record<CollectionKey, AuditObject>> = {
 
 /** Staff id of the person acting in the admin (demo: first active staff member with the current role). */
 function actorId(s: Pick<Db, 'staff'>): string {
-  const role = useUi.getState().adminRole;
+  const { adminRole: role, adminUser } = useUi.getState();
+  if (adminUser) return adminUser.id;
   return s.staff.find((m) => m.active && m.role === role)?.id ?? s.staff.find((m) => m.role === 'owner')?.id ?? 'admin';
 }
 

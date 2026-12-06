@@ -18,6 +18,9 @@ import { Notifications, useNewOrderToasts } from './Notifications';
 import { Sidebar } from './Sidebar';
 import { activeNav, navFor } from './nav';
 import { MOD_KEY, useScrollLock } from './popover';
+import { SERVER_MODE } from '@/lib/sync/api';
+import { useSync } from '@/store/remote';
+import { SyncBadge, SyncLoading } from '@/admin/components/server/SyncUi';
 
 /** "CMS" + small TERSUN mark (top bar, left). */
 function Brand({ onClick }: { onClick?: () => void }) {
@@ -69,6 +72,7 @@ export default function AdminLayout() {
   const [drawer, setDrawer] = useState(false);
   const [palette, setPalette] = useState(false);
   const closePalette = useCallback(() => setPalette(false), []);
+  const syncPhase = useSync((s) => s.phase);
 
   useNewOrderToasts();
   useScrollLock(drawer);
@@ -94,6 +98,8 @@ export default function AdminLayout() {
   useEffect(() => {
     document.title = `${screen ? `${t(screen.label)} · ` : ''}CMS — ${companyName}`;
   }, [screen, t, companyName]);
+
+  if (SERVER_MODE && syncPhase === 'loading') return <SyncLoading />;
 
   return (
     <div className="min-h-screen bg-canvas text-[14px] text-ink">
@@ -128,7 +134,8 @@ export default function AdminLayout() {
             <button type="button" onClick={() => setPalette(true)} className="grid h-9 w-9 place-items-center rounded-lg text-white/85 hover:bg-white/10 sm:hidden" aria-label={t('searchShort')}>
               <Search className="h-[18px] w-[18px]" />
             </button>
-            {role !== 'owner' && (
+            {SERVER_MODE && <SyncBadge />}
+            {role !== 'owner' && !SERVER_MODE && (
               <button
                 type="button"
                 onClick={() => {

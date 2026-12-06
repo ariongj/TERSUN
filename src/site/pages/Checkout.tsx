@@ -8,7 +8,8 @@ import { Checkbox, Input, RadioCard, Select, Switch, Textarea } from '@/componen
 import { Accent } from '@/components/ui/misc';
 import { defineDict, useDict, useL, useLang } from '@/i18n';
 import { common } from '@/i18n/common';
-import { useDb } from '@/store/db';
+import { sendOrder } from '@/store/webApi';
+import { SERVER_MODE } from '@/lib/sync/api';
 import { useUi } from '@/store/ui';
 import { useCart, useSettings } from '@/store/hooks';
 import { allCities, zoneForCity } from '@/lib/pricing';
@@ -75,6 +76,7 @@ const T = defineDict({
     termsLink: 'Verkaufsbedingungen',
     termsDesc: 'Wir verwenden Ihre Daten ausschließlich zur Bearbeitung, Lieferung und Montage Ihrer Bestellung.',
     placeOrder: 'Bestellung bestätigen',
+    orderFailed: 'Die Bestellung konnte nicht gesendet werden — bitte prüfen Sie die Verbindung und versuchen Sie es erneut.',
     payNow: '{amount} bezahlen',
     afterNote: 'Die Bestellbestätigung senden wir Ihnen sofort per E-Mail.',
     yourOrder: 'Ihre Bestellung',
@@ -136,6 +138,7 @@ const T = defineDict({
     termsLink: 'kushtet e blerjes',
     termsDesc: 'Të dhënat tuaja i përdorim vetëm për përpunimin e porosisë, dërgesën dhe montimin.',
     placeOrder: 'Konfirmo porosinë',
+    orderFailed: 'Porosia nuk u dërgua — kontrolloni lidhjen dhe provoni përsëri.',
     payNow: 'Paguaj {amount}',
     afterNote: 'Konfirmimin e porosisë e dërgojmë menjëherë në e-mailin tuaj.',
     yourOrder: 'Porosia juaj',
@@ -197,6 +200,7 @@ const T = defineDict({
     termsLink: 'terms of sale',
     termsDesc: 'We use your details only to process, deliver and install your order.',
     placeOrder: 'Place order',
+    orderFailed: 'The order could not be sent — check your connection and try again.',
     payNow: 'Pay {amount}',
     afterNote: 'We e-mail your order confirmation right away.',
     yourOrder: 'Your order',
@@ -318,7 +322,6 @@ export default function Checkout() {
   const cart = useUi((s) => s.cart);
   const codes = useUi((s) => s.codes);
   const clearCart = useUi((s) => s.clearCart);
-  const placeOrder = useDb((s) => s.placeOrder);
   usePageTitle(t('pageTitle'));
 
   const cities = useMemo(() => allCities(settings), [settings]);
@@ -393,7 +396,7 @@ export default function Checkout() {
     timers.current.push(window.setTimeout(fn, ms));
   };
 
-  const finish = () => {
+  const finish = async () => {
     const customer: Customer = {
       firstName: form.firstName.trim(),
       lastName: form.lastName.trim(),
@@ -404,11 +407,17 @@ export default function Checkout() {
       ...(form.isCompany ? { company: form.company.trim(), pib: form.pib.replace(/\s/g, '') } : {}),
       ...(form.note.trim() ? { note: form.note.trim() } : {}),
     };
-    const order = placeOrder({ customer, items: cart, delivery, payment, codes, lang });
-    placed.current = true;
-    saveDraft(null);
-    clearCart();
-    navigate('/order/' + order.id);
+    try {
+      const order = await sendOrder({ customer, items: cart, delivery, payment, codes, lang });
+      placed.current = true;
+      saveDraft(null);
+      clearCart();
+      navigate('/order/' + order.id);
+    } catch {
+      setPhase('idle');
+      setBusy(false);
+      toast.error(t('orderFailed'));
+    }
   };
 
   const onSubmit = (e: FormEvent) => {
@@ -424,12 +433,12 @@ export default function Checkout() {
       return;
     }
     setBusy(true);
-    if (payment === 'card') {
+    if (payment === 'card' && !SERVER_MODE) {
       setPhase('processing');
       later(() => setPhase('approved'), 1800);
-      later(finish, 2900);
+      later(() => void finish(), 2900);
     } else {
-      later(finish, 750);
+      later(() => void finish(), 750);
     }
   };
 

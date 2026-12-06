@@ -1,0 +1,17 @@
+# systemd unit for running TERSUN without Docker (see DEPLOY.md, option B).
+#   sudo cp deploy/tersun.service /etc/systemd/system/ && sudo systemctl enable --now tersun
+[Unit]
+Description=TERSUN website and CMS
+After=network.target
+
+[Service]
+Type=simple
+User=tersun
+WorkingDirectory=/opt/tersun
+Environment=NODE_ENV=production PORT=3000 HOST=127.0.0.1 DATA_DIR=/opt/tersun/data TRUST_PROXY=1
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning dist-server/server.mjs
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

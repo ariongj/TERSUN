@@ -1,0 +1,39 @@
+# TERSUN on your server: the app + Caddy (automatic HTTPS from Let's Encrypt, no account needed).
+#   1. cp .env.example .env   and fill in DOMAIN (and optionally ADMIN_EMAIL / ADMIN_PASSWORD)
+#   2. docker compose up -d --build
+services:
+  tersun:
+    build:
+      context: .
+      args:
+        SITE_ORIGIN: https://${DOMAIN:-localhost}
+    restart: unless-stopped
+    environment:
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_NAME: ${ADMIN_NAME:-}
+      TRUST_PROXY: "1"
+    volumes:
+      - tersun-data:/data
+    expose:
+      - "3000"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - tersun
+
+volumes:
+  tersun-data:
+  caddy-data:
+  caddy-config:

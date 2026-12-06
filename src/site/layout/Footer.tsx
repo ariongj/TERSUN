@@ -7,10 +7,13 @@ import { InstagramIcon, FacebookIcon, WhatsAppIcon } from '@/components/brand/So
 import { useDict, useL, useLang } from '@/i18n';
 import { site } from '@/i18n/site';
 import { useCategories, useSettings } from '@/store/hooks';
+import { sendNewsletter } from '@/store/webApi';
 import { useDb } from '@/store/db';
 import { isPromo, type NavNode } from '@/admin/components/menus/links';
 import { useNavMenu } from '@/admin/components/menus/useNav';
 import { cn } from '@/lib/utils';
+
+const SEND_FAILED = { sq: 'Nuk u dërgua — provoni përsëri.', de: 'Nicht gesendet — bitte erneut versuchen.', en: 'Not sent — please try again.' };
 
 export function Footer() {
   const t = useDict(site);
@@ -18,7 +21,6 @@ export function Footer() {
   const settings = useSettings();
   const menu = useNavMenu('footer');
   const lang = useLang();
-  const addInquiry = useDb((s) => s.addInquiry);
   const [email, setEmail] = useState('');
   const [emailError, setEmailError] = useState(false);
   const year = new Date().getFullYear();
@@ -33,20 +35,13 @@ export function Footer() {
       toast.error(t('newsInvalid'));
       return;
     }
-    const known = useDb.getState().inquiries.some((q) => q.service === 'Newsletter' && q.email?.toLowerCase() === value.toLowerCase());
-    if (!known) {
-      addInquiry({
-        type: 'contact',
-        name: 'Newsletter',
-        phone: '',
-        email: value,
-        service: 'Newsletter',
-        message: `Newsletter sign-up from the website footer: ${value} (${lang.toUpperCase()})`,
-      });
-    }
-    toast.success(t('subscribed'));
-    setEmail('');
-    setEmailError(false);
+    sendNewsletter(value, lang)
+      .then(() => {
+        toast.success(t('subscribed'));
+        setEmail('');
+        setEmailError(false);
+      })
+      .catch(() => toast.error(SEND_FAILED[lang]));
   };
 
   return (

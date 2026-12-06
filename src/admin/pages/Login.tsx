@@ -10,18 +10,31 @@ import { adm } from '@/admin/i18n';
 import { useUi } from '@/store/ui';
 import { useDb } from '@/store/db';
 import { sleep } from '@/lib/utils';
+import { api, ApiError, SERVER_MODE } from '@/lib/sync/api';
+import type { SessionUser } from '@/lib/sync/schema';
+import { SRV } from '@/admin/components/server/text';
 
 // Demo credentials (local demo only — not a real auth system)
 const DEMO_PASSWORD = 'tersun2026';
 
 export default function Login() {
   const t = useDict(adm, 'admin');
+  const ts = useDict(SRV, 'admin');
   const authed = useUi((s) => s.adminAuthed);
   const login = useUi((s) => s.login);
   const adminEmail = useDb((s) => s.settings.adminEmail);
-  const [email, setEmail] = useState(adminEmail);
-  const [password, setPassword] = useState(DEMO_PASSWORD);
-  const [error, setError] = useState('');
+  const [email, setEmail] = useState(SERVER_MODE ? '' : adminEmail);
+  const [password, setPassword] = useState(SERVER_MODE ? '' : DEMO_PASSWORD);
+  // a message from the last sign-out (session ended, password changed elsewhere)
+  const [error, setError] = useState(() => {
+    try {
+      const m = sessionStorage.getItem('tersun-signout') ?? '';
+      sessionStorage.removeItem('tersun-signout');
+      return m;
+    } catch {
+      return '';
+    }
+  });
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
 
@@ -30,6 +43,21 @@ export default function Login() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
+    setError('');
+    if (SERVER_MODE) {
+      try {
+        const { user } = await api<{ user: SessionUser }>('/api/login', { body: { email: email.trim(), password } });
+        useUi.getState().signIn(user);
+        const { startSync } = await import('@/store/remote');
+        startSync(user);
+        navigate('/admin');
+      } catch (err) {
+        const code = err instanceof ApiError ? err.status : -1;
+        setError(code === 401 ? t('wrongPassword') : code === 429 ? ts('tooMany') : code === 0 ? ts('offline') : ts('serverError'));
+        setBusy(false);
+      }
+      return;
+    }
     await sleep(500);
     if (email.trim().toLowerCase() === adminEmail.toLowerCase() && password === DEMO_PASSWORD) {
       login();
@@ -75,7 +103,7 @@ export default function Login() {
               {t('login')}
             </Button>
             <p className="mt-4 flex items-start gap-2 rounded-xl bg-sand/70 p-3 text-[13px] text-ink-soft">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" /> {t('demoHint')}
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" /> {SERVER_MODE ? ts('loginHint') : t('demoHint')}
             </p>
           </form>
         </div>

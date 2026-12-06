@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { CartItem, Lang, RoleId } from '@/lib/types';
+import type { SessionUser } from '@/lib/sync/schema';
 import { safeStorage } from './storage';
 
 export function cartKey(productId: string, options: Record<string, string>, installation: boolean) {
@@ -30,8 +31,10 @@ interface UiState {
   coupon: string | null;
   recentlyViewed: string[];
   adminAuthed: boolean;
-  /** Role the demo admin acts as (Roles & permissions, PDF p.42) */
+  /** Role the demo admin acts as (Roles & permissions, PDF p.42); on the server: the signed-in person's role */
   adminRole: RoleId;
+  /** On the server: the signed-in team member (null in the demo) */
+  adminUser: SessionUser | null;
   cartOpen: boolean;
   searchOpen: boolean;
 
@@ -54,6 +57,8 @@ interface UiState {
   pushViewed: (productId: string) => void;
   login: () => void;
   logout: () => void;
+  /** Server sign-in: the person, their role */
+  signIn: (user: SessionUser) => void;
   setAdminRole: (role: RoleId) => void;
 }
 
@@ -74,6 +79,7 @@ export const useUi = create<UiState>()(
       recentlyViewed: [],
       adminAuthed: false,
       adminRole: 'owner',
+      adminUser: null,
       cartOpen: false,
       searchOpen: false,
 
@@ -128,7 +134,8 @@ export const useUi = create<UiState>()(
         }),
       pushViewed: (id) => set((s) => ({ recentlyViewed: [id, ...s.recentlyViewed.filter((v) => v !== id)].slice(0, 12) })),
       login: () => set({ adminAuthed: true }),
-      logout: () => set({ adminAuthed: false }),
+      logout: () => set({ adminAuthed: false, adminUser: null }),
+      signIn: (user) => set({ adminAuthed: true, adminUser: user, adminRole: user.role }),
       setAdminRole: (adminRole) => set({ adminRole }),
     }),
     {
@@ -146,6 +153,7 @@ export const useUi = create<UiState>()(
         recentlyViewed: s.recentlyViewed,
         adminAuthed: s.adminAuthed,
         adminRole: s.adminRole,
+        adminUser: s.adminUser,
       }),
       // v1 → v2: keep the shopper's cart, wishlist, history, language and login; the CMS now opens in
       // Albanian (sq) as owner; the single coupon becomes the first entry of `codes`.

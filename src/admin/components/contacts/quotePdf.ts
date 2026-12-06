@@ -93,6 +93,26 @@ export async function quotePdf({ quote: q, settings: s, owner, lang }: QuotePdfI
   doc.setFillColor(...brand);
   doc.rect(0, 0, W, 2.5, 'F');
   const logo = await logoPng();
+  // pictures stored as files on the server → inline data for jsPDF
+  const pictures = new Map<string, string>();
+  await Promise.all(
+    q.lines.map(async (ln) => {
+      const src = ln.config?.image;
+      if (src && !src.startsWith('data:') && !pictures.has(src)) {
+        try {
+          const blob = await (await fetch(src)).blob();
+          pictures.set(src, await new Promise<string>((ok, no) => {
+            const r = new FileReader();
+            r.onload = () => ok(String(r.result));
+            r.onerror = no;
+            r.readAsDataURL(blob);
+          }));
+        } catch {
+          /* unreachable picture: the line goes without it */
+        }
+      }
+    }),
+  );
   if (logo) doc.addImage(logo.data, 'PNG', M, 13, 62, 62 * logo.ratio);
   font(9.5, 'bold');
   doc.text(T(s.legalName || s.companyName), M, 32);
@@ -179,7 +199,8 @@ export async function quotePdf({ quote: q, settings: s, owner, lang }: QuotePdfI
       let x = cItem;
       if (cfg.image) {
         try {
-          doc.addImage(cfg.image, 'JPEG', x, y, 58, 43.5);
+          const pic = pictures.get(cfg.image) ?? cfg.image;
+          doc.addImage(pic, pic.startsWith('data:image/png') ? 'PNG' : pic.startsWith('data:image/webp') ? 'WEBP' : 'JPEG', x, y, 58, 43.5);
           doc.setDrawColor(...line);
           doc.setLineWidth(0.25);
           doc.rect(x, y, 58, 43.5);

@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, ChevronDown, ExternalLink, LogOut, Settings } from 'lucide-react';
+import { Check, ChevronDown, ExternalLink, KeyRound, LogOut, Settings } from 'lucide-react';
 import { useDict, useL } from '@/i18n';
 import { adm } from '@/admin/i18n';
 import { useUi } from '@/store/ui';
@@ -13,6 +13,10 @@ import { cn, initials } from '@/lib/utils';
 import type { RoleId } from '@/lib/types';
 import { AdminLangToggle } from './AdminLangToggle';
 import { DROPDOWN, useDismiss } from './popover';
+import { SERVER_MODE } from '@/lib/sync/api';
+import { SRV } from '@/admin/components/server/text';
+import { PasswordDialog } from '@/admin/components/server/PasswordDialog';
+import { confirmDialog } from '@/admin/components/kit';
 
 /**
  * Account menu (top bar, right): current staff member, the demo ROLE SWITCHER ("Shiko si: Pronar / Menaxher / …",
@@ -20,7 +24,9 @@ import { DROPDOWN, useDismiss } from './popover';
  */
 export function AccountMenu() {
   const t = useDict(adm, 'admin');
+  const ts = useDict(SRV, 'admin');
   const l = useL('admin');
+  const [pwOpen, setPwOpen] = useState(false);
   const role = useUi((s) => s.adminRole);
   const setRole = useUi((s) => s.setAdminRole);
   const logout = useUi((s) => s.logout);
@@ -79,6 +85,13 @@ export function AccountMenu() {
                 </span>
               </div>
 
+              {SERVER_MODE ? (
+                <div className="px-4 py-3">
+                  <div className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink">{ts('yourRole')}:</div>
+                  <div className="mt-0.5 text-[13px] font-semibold text-ink">{l(ROLE_META[role].name)}</div>
+                  <div className="text-[11.5px] leading-snug text-muted">{l(ROLE_META[role].description)}</div>
+                </div>
+              ) : (
               <div className="px-2 pb-2 pt-3">
                 <div className="px-2 pb-1.5">
                   <div className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink">{t('viewAs')}:</div>
@@ -109,6 +122,7 @@ export function AccountMenu() {
                   })}
                 </ul>
               </div>
+              )}
 
               <div className="border-t border-black/[0.08] px-4 py-3 sm:hidden">
                 <div className="mb-2 text-[12px] font-medium text-muted">{t('adminLang')}</div>
@@ -124,10 +138,30 @@ export function AccountMenu() {
                     <Settings className="h-4 w-4 text-muted" /> {t('nav_settings')}
                   </Link>
                 )}
+                {SERVER_MODE && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      close();
+                      setPwOpen(true);
+                    }}
+                    className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2 text-left text-[13px] font-medium text-ink hover:bg-[#f5f5f5]"
+                  >
+                    <KeyRound className="h-4 w-4 text-muted" /> {ts('changePassword')}
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     close();
+                    if (SERVER_MODE) {
+                      const { flushSync, signOutHere, useSync } = await import('@/store/remote');
+                      await flushSync().catch(() => false);
+                      const n = useSync.getState().pending;
+                      if (n > 0 && !(await confirmDialog({ text: ts('unsent', { n: String(n) }), confirmLabel: t('logout') }))) return;
+                      await signOutHere();
+                      return;
+                    }
                     logout();
                     navigate('/admin/login');
                   }}
@@ -140,6 +174,7 @@ export function AccountMenu() {
           </motion.div>
         )}
       </AnimatePresence>
+      {SERVER_MODE && <PasswordDialog open={pwOpen} onClose={() => setPwOpen(false)} />}
     </div>
   );
 }

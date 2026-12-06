@@ -106,11 +106,15 @@ export function useCan() {
   return useCallback((module: Module, action: Action = 'view') => can(role, module, action), [role]);
 }
 
-/** Staff member the current demo role acts as (first active staff with that role). */
+/** The signed-in team member (server), or the staff member the current demo role acts as (first active staff with that role). */
 export function useCurrentStaff() {
   const role = useUi((s) => s.adminRole);
+  const user = useUi((s) => s.adminUser);
   const staff = useDb((s) => s.staff);
-  return useMemo(() => staff.find((m) => m.active && m.role === role) ?? staff.find((m) => m.role === 'owner') ?? null, [staff, role]);
+  return useMemo(
+    () => (user ? (staff.find((m) => m.id === user.id) ?? { id: user.id, name: user.name, email: user.email, role: user.role, color: '#4a4a4a', active: true }) : (staff.find((m) => m.active && m.role === role) ?? staff.find((m) => m.role === 'owner') ?? null)),
+    [staff, role, user],
+  );
 }
 
 export function useCartCount() {

@@ -1,6 +1,6 @@
 import { useMemo, useRef, type ChangeEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { Download, HardDrive, Megaphone, RotateCcw, Upload } from 'lucide-react';
+import { Download, Eraser, HardDrive, Megaphone, RotateCcw, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { confirmDialog } from '@/admin/components/kit';
 import { useDict, useLang } from '@/i18n';
@@ -14,6 +14,9 @@ import { S } from './strings';
 import { ToggleRow } from './fields';
 import type { SecProps } from './model';
 import { Block, Gate, Panel } from './ui';
+import { SERVER_MODE } from '@/lib/sync/api';
+import { SRV } from '@/admin/components/server/text';
+import { useCustomerStore } from '@/admin/components/customers/store';
 
 /** Lists every export must contain (v1 shape — older backups stay importable; v2 lists are filled from fresh demo data). */
 const ARRAY_KEYS = ['categories', 'products', 'orders', 'inquiries', 'coupons', 'pages', 'posts', 'projects', 'media', 'home'] as const;
@@ -89,6 +92,7 @@ export function DemoDataSection({ s, set, readOnly, onReplaced }: SecProps & { o
   const resetDemo = useDb((st) => st.resetDemo);
   const importDb = useDb((st) => st.importDb);
   const fileRef = useRef<HTMLInputElement>(null);
+  const tv = useDict(SRV, 'admin');
 
   // Re-measured whenever the persisted data changes.
   const used = useMemo(() => storageUsed(), [products, orders, inquiries, media, settings, seededAt, audit]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -132,6 +136,14 @@ export function DemoDataSection({ s, set, readOnly, onReplaced }: SecProps & { o
     toast.success(t('importDone'), { description: t('importDoneText', { products: data.products.length, orders: data.orders.length }) });
   };
 
+  const onClear = async () => {
+    const ok = await confirmDialog({ title: tv('clearTitle'), text: tv('clearConfirm'), confirmLabel: tv('clearButton'), danger: true });
+    if (!ok) return;
+    useDb.setState({ orders: [], inquiries: [], quotes: [], drafts: [], returns: [], bookings: [], movements: [], purchaseOrders: [], audit: [] });
+    useCustomerStore.setState({ manual: [], profiles: {}, merges: {}, dismissed: [] });
+    toast.success(tv('clearDone'));
+  };
+
   const onReset = async () => {
     const ok = await confirmDialog({ title: t('resetConfirmTitle'), text: t('resetConfirmText'), confirmLabel: t('resetConfirmBtn'), danger: true });
     if (!ok) return;
@@ -152,6 +164,9 @@ export function DemoDataSection({ s, set, readOnly, onReplaced }: SecProps & { o
           ))}
         </div>
 
+        {SERVER_MODE ? (
+          <p className="mt-4 text-[12.5px] text-muted">{tv('serverBackups')}</p>
+        ) : (
         <div className="mt-5">
           <div className="mb-1.5 flex items-center justify-between gap-3 text-[12.5px]">
             <span className="inline-flex items-center gap-2 font-semibold text-ink-soft">
@@ -168,6 +183,7 @@ export function DemoDataSection({ s, set, readOnly, onReplaced }: SecProps & { o
             {t('generated', { date: dateTime(seededAt, lang) })} · {t('localNote')}
           </p>
         </div>
+        )}
       </Block>
 
       <Block>
@@ -197,6 +213,21 @@ export function DemoDataSection({ s, set, readOnly, onReplaced }: SecProps & { o
               </Gate>
             }
           />
+          {SERVER_MODE ? (
+            <ActionRow
+              danger
+              icon={<Eraser className="h-[17px] w-[17px]" />}
+              title={tv('clearTitle')}
+              text={tv('clearText')}
+              action={
+                <Gate allowed={canReset} reason={ts('noPermission')}>
+                  <Button variant="outline" size="sm" shape="rounded" icon={<Eraser className="h-4 w-4 text-red-600" />} disabled={!canReset} onClick={() => void onClear()}>
+                    <span className="text-red-700">{tv('clearButton')}</span>
+                  </Button>
+                </Gate>
+              }
+            />
+          ) : (
           <ActionRow
             danger
             icon={<RotateCcw className="h-[17px] w-[17px]" />}
@@ -210,6 +241,7 @@ export function DemoDataSection({ s, set, readOnly, onReplaced }: SecProps & { o
               </Gate>
             }
           />
+          )}
         </div>
       </Block>
 
