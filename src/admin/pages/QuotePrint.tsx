@@ -5,102 +5,14 @@ import { Logo } from '@/components/brand/Logo';
 import { LangSwitcher } from '@/components/LangSwitcher';
 import { Button, ButtonLink } from '@/components/ui/Button';
 import { quoteTotals, seesAllQuotes } from '@/admin/components/contacts/model';
-import { defineDict, useDict, useL, useLang } from '@/i18n';
+import { useDict, useL, useLang } from '@/i18n';
+import { QUOTE_DOC as T } from '@/admin/components/contacts/quoteDoc';
 import { useDb } from '@/store/db';
 import { useUi } from '@/store/ui';
 import { useCurrentStaff, useSettings } from '@/store/hooks';
 import { date, money } from '@/lib/format';
 import { round2 } from '@/lib/utils';
 
-const T = defineDict({
-  de: {
-    doc: 'Angebot',
-    docNo: 'Nr. {n}',
-    back: 'Zurück zum Angebot',
-    print: 'Drucken / PDF',
-    preview: 'Druckvorschau',
-    client: 'Kunde',
-    issued: 'Datum',
-    valid: 'Gültig bis',
-    version: 'Version',
-    advisor: 'Ihr Berater',
-    pos: 'Pos.',
-    item: 'Beschreibung',
-    qty: 'Menge',
-    price: 'Preis',
-    total: 'Gesamt',
-    net: 'Gesamt ohne MwSt.',
-    vat: 'MwSt. {rate} % (enthalten)',
-    grand: 'Gesamtbetrag',
-    terms: 'Konditionen',
-    draft: 'Entwurf — noch nicht freigegeben',
-    signClient: 'Kunde',
-    signCompany: 'Für {name}',
-    tel: 'Tel.',
-    notFound: 'Angebot nicht gefunden',
-    notFoundText: 'Es wurde möglicherweise gelöscht.',
-    toOffers: 'Zu den Angeboten',
-    note: 'Die Darstellung ist eine 3D-Vorschau; Maße werden beim Aufmaß vor Ort bestätigt.',
-  },
-  sq: {
-    doc: 'Ofertë',
-    docNo: 'Nr. {n}',
-    back: 'Kthehu te oferta',
-    print: 'Printo / PDF',
-    preview: 'Pamja për printim',
-    client: 'Klienti',
-    issued: 'Data',
-    valid: 'E vlefshme deri',
-    version: 'Versioni',
-    advisor: 'Këshilltari juaj',
-    pos: 'Nr.',
-    item: 'Përshkrimi',
-    qty: 'Sasia',
-    price: 'Çmimi',
-    total: 'Totali',
-    net: 'Totali pa TVSH',
-    vat: 'TVSH {rate}% (e përfshirë)',
-    grand: 'Shuma totale',
-    terms: 'Kushtet',
-    draft: 'Draft — ende e pamiratuar',
-    signClient: 'Klienti',
-    signCompany: 'Për {name}',
-    tel: 'Tel.',
-    notFound: 'Oferta nuk u gjet',
-    notFoundText: 'Mund të jetë fshirë.',
-    toOffers: 'Te ofertat',
-    note: 'Pamja është parapamje 3D; dimensionet konfirmohen me matjen në vend.',
-  },
-  en: {
-    doc: 'Quote',
-    docNo: 'No. {n}',
-    back: 'Back to the quote',
-    print: 'Print / PDF',
-    preview: 'Print preview',
-    client: 'Client',
-    issued: 'Date',
-    valid: 'Valid until',
-    version: 'Version',
-    advisor: 'Your advisor',
-    pos: 'No.',
-    item: 'Description',
-    qty: 'Qty',
-    price: 'Price',
-    total: 'Total',
-    net: 'Total excl. VAT',
-    vat: 'VAT {rate}% (included)',
-    grand: 'Total amount',
-    terms: 'Terms',
-    draft: 'Draft — not approved yet',
-    signClient: 'Client',
-    signCompany: 'For {name}',
-    tel: 'Tel.',
-    notFound: 'Quote not found',
-    notFoundText: 'It may have been deleted.',
-    toOffers: 'To the quotes',
-    note: 'The picture is a 3D preview; sizes are confirmed by the on-site survey.',
-  },
-});
 
 /** Page-level print rules: A4, no browser margins (the sheet carries its own), keep colours. */
 const PRINT_CSS = `

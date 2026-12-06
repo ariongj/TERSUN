@@ -23,7 +23,11 @@ const T = defineDict({
     installPct: 'Montage',
     installHint: 'in % des Materialpreises',
     maxDiscount: 'Rabattgrenze für Berater',
-    maxDiscountHint: 'Angebote mit höherem Rabatt werden bei der Freigabe markiert',
+    maxDiscountHint: 'Angebote mit höherem Rabatt brauchen die Freigabe des Managements',
+    approval: 'Freigabe der Angebote von Beratern',
+    approvalHint: 'Innerhalb der Grenze senden Berater ihr Angebot direkt vor Ort; das Management sieht jedes Angebot.',
+    approval_overLimit: 'Nur über der Rabattgrenze',
+    approval_always: 'Immer',
     fixed: 'Grundbetrag',
     perM2: 'pro m²',
     min: 'Mindestpreis',
@@ -52,7 +56,11 @@ const T = defineDict({
     installPct: 'Montimi',
     installHint: 'në % të çmimit të materialit',
     maxDiscount: 'Kufiri i zbritjes për agjentët',
-    maxDiscountHint: 'Ofertat me zbritje më të madhe shënohen gjatë miratimit',
+    maxDiscountHint: 'Ofertat me zbritje më të madhe kërkojnë miratimin e menaxhmentit',
+    approval: 'Miratimi i ofertave të agjentëve',
+    approvalHint: 'Brenda kufirit agjentët e dërgojnë ofertën direkt në vend; menaxhmenti e sheh çdo ofertë.',
+    approval_overLimit: 'Vetëm mbi kufirin e zbritjes',
+    approval_always: 'Gjithmonë',
     fixed: 'Shuma bazë',
     perM2: 'për m²',
     min: 'Çmimi minimal',
@@ -81,7 +89,11 @@ const T = defineDict({
     installPct: 'Installation',
     installHint: 'as % of the material price',
     maxDiscount: 'Discount limit for agents',
-    maxDiscountHint: 'Quotes with a larger discount are flagged at approval',
+    maxDiscountHint: 'Quotes with a larger discount need management’s approval',
+    approval: 'Approval of agents’ quotes',
+    approvalHint: 'Within the limit agents send their quote on the spot; management sees every quote.',
+    approval_overLimit: 'Only above the discount limit',
+    approval_always: 'Always',
     fixed: 'Base amount',
     perM2: 'per m²',
     min: 'Minimum price',
@@ -167,9 +179,21 @@ export default function PriceFormula() {
 
       <div className="space-y-4">
         <Card title={t('general')}>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-3">
             <Num label={t('installPct')} hint={t('installHint')} suffix="%" value={draft.installPct} onChange={(v) => setDraft((d) => ({ ...d, installPct: v ?? 0 }))} />
             <Num label={t('maxDiscount')} hint={t('maxDiscountHint')} suffix="%" value={draft.maxDiscountPct} onChange={(v) => setDraft((d) => ({ ...d, maxDiscountPct: v ?? 0 }))} />
+            <label className="block">
+              <span className="mb-1 block text-[12.5px] font-semibold text-ink-soft">{t('approval')}</span>
+              <select
+                value={draft.agentApproval}
+                onChange={(e) => setDraft((d) => ({ ...d, agentApproval: e.target.value === 'always' ? 'always' : 'overLimit' }))}
+                className="h-10 w-full rounded-lg border border-line bg-white px-3 text-[14px] text-ink outline-none transition-colors focus:border-ink/40 focus:ring-4 focus:ring-ink/5"
+              >
+                <option value="overLimit">{t('approval_overLimit')}</option>
+                <option value="always">{t('approval_always')}</option>
+              </select>
+              <span className="mt-1 block text-[12px] text-muted">{t('approvalHint')}</span>
+            </label>
           </div>
         </Card>
 

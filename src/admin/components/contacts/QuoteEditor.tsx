@@ -22,6 +22,7 @@ import { cx } from './i18n';
 import { CInput, CSelect, Chip } from './fields';
 import { QuoteStatusPill, StaffAvatar, useNoPermText } from './atoms';
 import { ProductPicker } from './ProductPicker';
+import { SendQuote } from './SendQuote';
 import { DEFAULT_TERMS, daysLeft, draftFromQuote, isoDayFromNow, lineDiscount, maxDiscount, nextQuoteNumber, quoteOwners, quoteState, quoteTotals, seesAllQuotes } from './model';
 
 const T = defineDict({
@@ -124,7 +125,8 @@ const T = defineDict({
     b_approved: 'Freigegeben von {name} am {date} — kann an den Kunden gesendet werden.',
     b_returned: 'Zurückgegeben von {name} am {date}',
     b_discount: 'Rabatt von {n} % auf den Formelpreis — über der Grenze von {max} % für Berater.',
-    needApproval: 'Angebote von Beratern gibt das Management frei, bevor sie an den Kunden gehen.',
+    needApproval: 'Dieses Angebot braucht die Freigabe des Managements, bevor es an den Kunden geht.',
+    directOk: 'Preis innerhalb der Grenze ({max} % Rabatt) — Sie können das Angebot direkt an den Kunden senden.',
     savedResubmit: 'Als Version {v} gespeichert — reichen Sie es erneut zur Freigabe ein',
     configure3d: '3D-Konfigurator',
     open3d: 'In 3D öffnen',
@@ -235,7 +237,8 @@ const T = defineDict({
     b_approved: 'Miratuar nga {name} më {date} — mund t’i dërgohet klientit.',
     b_returned: 'Kthyer nga {name} më {date}',
     b_discount: 'Zbritje {n}% nga çmimi i formulës — mbi kufirin {max}% për agjentët.',
-    needApproval: 'Ofertat e agjentëve i miraton menaxhmenti para se t’i dërgohen klientit.',
+    needApproval: 'Kjo ofertë ka nevojë për miratimin e menaxhmentit para se t’i dërgohet klientit.',
+    directOk: 'Çmimi brenda kufirit ({max}% zbritje) — mund ta dërgoni ofertën direkt te klienti.',
     savedResubmit: 'U ruajt si version {v} — dërgojeni përsëri për miratim',
     configure3d: 'Konfiguratori 3D',
     open3d: 'Hap në 3D',
@@ -346,7 +349,8 @@ const T = defineDict({
     b_approved: 'Approved by {name} on {date} — ready to send to the client.',
     b_returned: 'Returned by {name} on {date}',
     b_discount: 'Discount of {n}% on the formula price — above the {max}% limit for agents.',
-    needApproval: 'Agents’ quotes are approved by management before they go to the client.',
+    needApproval: 'This quote needs management’s approval before it goes to the client.',
+    directOk: 'Price within the limit ({max}% discount) — you can send the quote straight to the client.',
     savedResubmit: 'Saved as version {v} — submit it for approval again',
     configure3d: '3D configurator',
     open3d: 'Open in 3D',
@@ -413,6 +417,7 @@ export function QuoteEditor({ id, inquiryId }: { id: string; inquiryId?: string 
   // built once per editor mount (the page keys the editor by id)
   const [draft, setDraft] = useState<Quote>(() => (saved ? structuredClone(saved) : buildBlank()));
   const [picker, setPicker] = useState(false);
+  const [sendOpen, setSendOpen] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   // the stored quote this draft was copied from (the blank one for a new quote); a change saved elsewhere
   // (another tab) is followed — fields edited here stay
@@ -447,9 +452,13 @@ export function QuoteEditor({ id, inquiryId }: { id: string; inquiryId?: string 
   const left = daysLeft(draft.validUntil, now);
   const linkedDraft = saved?.orderId ? drafts.find((d) => d.id === saved.orderId) : undefined;
   // how far a line may go below the price the formula calculated without management looking at it
-  const maxPct = resolveFormula(settings.priceFormula).maxDiscountPct;
+  const formula = resolveFormula(settings.priceFormula);
+  const maxPct = formula.maxDiscountPct;
   const biggest = maxDiscount(draft.lines);
   const overLimit = biggest > maxPct;
+  // agents close on the spot with the formula price (or a small discount); above the limit — or always, if management
+  // chose so — the offer goes to management first
+  const needsApproval = !canSend && (formula.agentApproval === 'always' || overLimit);
 
   const db = () => useDb.getState();
   const patch = (p: Partial<Quote>) => setDraft((d) => ({ ...d, ...p }));
@@ -514,18 +523,21 @@ export function QuoteEditor({ id, inquiryId }: { id: string; inquiryId?: string 
     setDraft(structuredClone(next));
     return next;
   };
-  const send = async () => {
-    if (!saved) return;
+  /** To the client: the PDF is made on the device and shared, e-mailed or handed over (SendQuote). */
+  const send = () => {
+    if (!saved || !validate()) return;
     const email = saved.customer.email.trim();
-    if (!email || !EMAIL_RE.test(email)) {
-      toast.error(t('noEmail'));
+    if (email && !EMAIL_RE.test(email)) {
+      toast.error(t('errEmail'));
       return;
     }
-    const ok = await confirmDialog({ title: t('sendTitle', { number: saved.number }), text: t('sendText', { v: saved.version, email }), confirmLabel: t('send'), danger: false });
-    if (!ok) return;
-    setStatus('sent');
-    db().logAudit({ action: 'send', object: 'quote', objectId: saved.id, detail: `${saved.number} v${saved.version}` });
-    toast.success(t('sentToast', { number: saved.number, v: saved.version, email }));
+    setSendOpen(true);
+  };
+  const sent = (channel: string) => {
+    if (!saved) return;
+    const at = new Date().toISOString();
+    setStatus('sent', { sentAt: at });
+    db().logAudit({ action: 'send', object: 'quote', objectId: saved.id, detail: `${saved.number} v${saved.version} ${saved.customer.email.trim() || channel}` });
   };
   /** A dialog with a note field (the note is optional). */
   const askNote = async (title: string, text: string, label: string, confirmLabel: string) => {
@@ -658,8 +670,8 @@ export function QuoteEditor({ id, inquiryId }: { id: string; inquiryId?: string 
         </ActionBtn>
       )}
       {state === 'draft' &&
-        (canSend ? (
-          <ActionBtn primary {...gate(canSend)} icon={<Send className="h-4 w-4" />} onClick={send}>
+        (canSend || (canEdit && !needsApproval) ? (
+          <ActionBtn primary {...gate(canEdit)} icon={<Send className="h-4 w-4" />} onClick={send}>
             {t('send')}
           </ActionBtn>
         ) : canEdit ? (
@@ -772,7 +784,7 @@ export function QuoteEditor({ id, inquiryId }: { id: string; inquiryId?: string 
                 {saved.approval.note && <p className="whitespace-pre-line">„{saved.approval.note}“</p>}
               </>
             )}
-            {state === 'draft' && saved.approval?.decision !== 'returned' && <div>{t('needApproval')}</div>}
+            {state === 'draft' && saved.approval?.decision !== 'returned' && <div>{needsApproval ? t('needApproval') : t('directOk', { max: maxPct })}</div>}
             {(state === 'pending' || state === 'draft') && overLimit && <div className="font-semibold">{t('b_discount', { n: biggest, max: maxPct })}</div>}
           </div>
         </div>
@@ -1010,6 +1022,7 @@ export function QuoteEditor({ id, inquiryId }: { id: string; inquiryId?: string 
       </div>
 
       <SaveBar dirty={dirty} onSave={save} onDiscard={discard} />
+      {saved && <SendQuote quote={saved} open={sendOpen} onClose={() => setSendOpen(false)} onSent={sent} />}
       <ProductPicker
         open={picker}
         onClose={() => setPicker(false)}

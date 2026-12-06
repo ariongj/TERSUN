@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { PageHeader } from '@/admin/components/kit';
+import { SalesPanel } from '@/admin/components/dashboard/SalesPanel';
 import { adm } from '@/admin/i18n';
 import { useDict, useLang } from '@/i18n';
 import { useDb } from '@/store/db';
@@ -148,6 +149,8 @@ export default function Dashboard() {
       />
 
       <div className="space-y-4 sm:space-y-5">
+        {/* sales: first for an agent, whose job this is */}
+        {can('quotes', 'edit') && !showOrders && <SalesPanel />}
         {kpis.length > 0 && <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">{kpis}</div>}
 
         <div className="grid grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-3">
@@ -155,6 +158,8 @@ export default function Dashboard() {
           {/* phones/tablets: tasks first; desktop: next to the orders as in the mock-up */}
           <Attention className={cn('order-first xl:order-none', !showOrders && 'xl:col-span-3')} now={now} />
         </div>
+
+        {can('quotes', 'edit') && showOrders && <SalesPanel />}
 
         {showSales && (
           <div className="grid grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-3">

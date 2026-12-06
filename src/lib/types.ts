@@ -833,6 +833,8 @@ export interface Quote {
   requestNote?: string;
   /** The last decision of management on this offer */
   approval?: { decision: 'approved' | 'returned'; by: string; at: string; note?: string };
+  /** When the offer last went to the client (shared, e-mailed or handed over) */
+  sentAt?: string;
 }
 
 /* ---------------- Navigation & content models (PDF p.36) ---------------- */

@@ -35,11 +35,17 @@ export interface PriceFormula {
   installPct: number;
   /** The largest discount (%) a sales agent may give on the calculated price without a manager's approval note */
   maxDiscountPct: number;
+  /**
+   * When an agent's offer needs management's approval before it goes to the client: only when a discount is above
+   * the limit (agents close at the door with the formula price), or always.
+   */
+  agentApproval: 'overLimit' | 'always';
 }
 
 export const DEFAULT_PRICE_FORMULA: PriceFormula = {
   installPct: 12,
   maxDiscountPct: 5,
+  agentApproval: 'overLimit',
   systems: {
     bioclimatic: {
       fixed: 1500,
@@ -102,5 +108,10 @@ export function resolveFormula(stored?: Partial<PriceFormula> | null): PriceForm
     const s = stored?.systems?.[id];
     systems[id] = { ...d.systems[id], ...s, options: { ...d.systems[id].options, ...s?.options } };
   }
-  return { installPct: stored?.installPct ?? d.installPct, maxDiscountPct: stored?.maxDiscountPct ?? d.maxDiscountPct, systems };
+  return {
+    installPct: stored?.installPct ?? d.installPct,
+    maxDiscountPct: stored?.maxDiscountPct ?? d.maxDiscountPct,
+    agentApproval: stored?.agentApproval === 'always' ? 'always' : d.agentApproval,
+    systems,
+  };
 }
