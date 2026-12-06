@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="sq">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/TERSUN/favicon.svg" />
+    <!-- iPad / iPhone: "Add to Home Screen" opens the site full screen, like an app (for the sales team on the road) -->
+    <link rel="apple-touch-icon" href="/TERSUN/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="TERSUN" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="theme-color" content="#141312" />
+    <script>
+      // First visit to the homepage: start the opening photo right away, alongside the app's code, which would
+      // otherwise only discover it once it has loaded. (Returning visitors have it cached; and only on a first
+      // visit is it certain which photo opens the page — the CMS can change it.)
+      (function () {
+        try {
+          var base = '/TERSUN/';
+          var path = location.pathname;
+          if ((path === base || path + '/' === base) && !localStorage.getItem('tersun-db')) {
+            var link = document.createElement('link');
+            link.rel = 'preload';
+            link.as = 'image';
+            // a phone held upright gets the upright crop (as the hero's <picture> does)
+            var upright = window.matchMedia && window.matchMedia('(orientation: portrait)').matches;
+            link.href = base + 'images/hero/bioclimatic' + (upright ? '-portrait' : '') + '.webp';
+            link.setAttribute('fetchpriority', 'high');
+            document.head.appendChild(link);
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <!-- seo -->
+    <title>Slide Premium — TERSUN</title>
+    <meta name="description" content="Xham rrëshqitës, me çelës, rrota të qeta. E mbyll pergolën ose mbulojën në kopsht dimëror – dhe e hap plotësisht në verë" />
+    <link rel="canonical" href="https://ariongj.github.io/TERSUN/product/slide-premium" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="TERSUN" />
+    <meta property="og:locale" content="sq_AL" />
+    <meta property="og:url" content="https://ariongj.github.io/TERSUN/product/slide-premium" />
+    <meta property="og:title" content="Slide Premium — TERSUN" />
+    <meta property="og:description" content="Xham rrëshqitës, me çelës, rrota të qeta. E mbyll pergolën ose mbulojën në kopsht dimëror – dhe e hap plotësisht në verë" />
+    <meta property="og:image" content="https://ariongj.github.io/TERSUN/images/p/slide-1.webp" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://ariongj.github.io/TERSUN/images/p/slide-1.webp" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Slide Premium","description":"Xham rrëshqitës, me çelës, rrota të qeta.","image":["https://ariongj.github.io/TERSUN/images/p/slide-1.webp","https://ariongj.github.io/TERSUN/images/p/slide-2.webp","https://ariongj.github.io/TERSUN/images/p/slide-3.webp","https://ariongj.github.io/TERSUN/images/p/slide-4.webp"],"sku":"TS-SL-500","brand":{"@type":"Brand","name":"TERSUN"},"category":"Slide Premium","offers":{"@type":"AggregateOffer","lowPrice":2400,"priceCurrency":"EUR","offerCount":1,"url":"https://ariongj.github.io/TERSUN/product/slide-premium"}}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Ballina","item":"https://ariongj.github.io/TERSUN/"},{"@type":"ListItem","position":2,"name":"Slide Premium","item":"https://ariongj.github.io/TERSUN/shop/slide"},{"@type":"ListItem","position":3,"name":"Slide Premium","item":"https://ariongj.github.io/TERSUN/product/slide-premium"}]}</script>
+    <script type="module" crossorigin src="/TERSUN/assets/index-B9LT8gvl.js"></script>
+    <link rel="modulepreload" crossorigin href="/TERSUN/assets/rolldown-runtime-B0Z9INg1.js">
+    <link rel="modulepreload" crossorigin href="/TERSUN/assets/i18n-CpDNuD6L.js">
+    <link rel="modulepreload" crossorigin href="/TERSUN/assets/permissions-V7KzUfxT.js">
+    <link rel="modulepreload" crossorigin href="/TERSUN/assets/preload-helper-D3frhcoJ.js">
+    <link rel="modulepreload" crossorigin href="/TERSUN/assets/jsx-runtime-ud_Yan60.js">
+    <link rel="modulepreload" crossorigin href="/TERSUN/assets/chevron-down-CaE2zNXq.js">
+    <link rel="modulepreload" crossorigin href="/TERSUN/assets/db-BDCGLje6.js">
+    <link rel="modulepreload" crossorigin href="/TERSUN/assets/hooks-lU4gO-Sa.js">
+    <link rel="modulepreload" crossorigin href="/TERSUN/assets/meta-DpKfICMF.js">
+    <link rel="stylesheet" crossorigin href="/TERSUN/assets/index-CwAsc70J.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

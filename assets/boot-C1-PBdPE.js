@@ -1,0 +1,1 @@
+import{u as e}from"./i18n-CpDNuD6L.js";import{i as t,n}from"./remote-Bs_fljPN.js";async function r(){let r=e.getState();if(r.adminAuthed&&r.adminUser){t(r.adminUser);return}r.adminAuthed&&r.logout(),await Promise.race([n().catch(()=>void 0),new Promise(e=>setTimeout(e,2500))])}export{r as bootServer};
