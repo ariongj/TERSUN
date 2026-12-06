@@ -22,7 +22,7 @@ export default function LivePreview({ fallback }: { fallback: string }) {
   const t = useDict(D);
   const ref = useRef<HTMLDivElement>(null);
   const viewer = useRef<Viewer | null>(null);
-  const [mode, setMode] = useState<ViewerMode>('night');
+  const [mode, setMode] = useState<ViewerMode>('studio');
   const [gl] = useState(() => webglAvailable());
   const [touched, setTouched] = useState(false);
   const [ready, setReady] = useState(false);
@@ -38,7 +38,7 @@ export default function LivePreview({ fallback }: { fallback: string }) {
       viewer.current = v;
       v.setDims(false);
       v.update('bioclimatic', { w: 450, d: 350, h: 260, color: '#383e42', layout: 'standard', mount: 'free', side: 'none', led: true, angle: 35 });
-      v.setMode('night');
+      v.setMode('studio');
       v.setAutoRotate(true);
     };
     const idle = window.requestIdleCallback ? window.requestIdleCallback(start, { timeout: 500 }) : window.setTimeout(start, 60);
