@@ -672,7 +672,7 @@ const DRAFTS: Draft[] = [
       spec(L.opening, T('Manuell in beide Richtungen verschiebbar', 'Manuale, horizontalisht në dy anët', 'Slides horizontally and manually in both directions')),
       range(L.height, 100, 300),
       spec(L.glassPanels, T('2 · 3 · 4 · 5 · 6 · 8 Scheiben', '2 · 3 · 4 · 5 · 6 · 8 xhama', '2 · 3 · 4 · 5 · 6 · 8 panels')),
-      spec(L.width, T('2 Scheiben 150–200 cm · 3: 200–300 · 4: 250–400 · 5: 300–500 · 6: 400–600 · 8: auf Anfrage', '2 xhama 150–200 cm · 3: 200–300 · 4: 250–400 · 5: 300–500 · 6: 400–600 · 8: sipas kërkesës', '2 panels 150–200 cm · 3: 200–300 · 4: 250–400 · 5: 300–500 · 6: 400–600 · 8: on request')),
+      spec(L.width, T('2 Scheiben 150–200 cm · 3: 200–300 · 4: 250–400 · 5: 300–500 · 6: 400–600 · 8: 500–800', '2 xhama 150–200 cm · 3: 200–300 · 4: 250–400 · 5: 300–500 · 6: 400–600 · 8: 500–800', '2 panels 150–200 cm · 3: 200–300 · 4: 250–400 · 5: 300–500 · 6: 400–600 · 8: 500–800')),
       spec(L.locking, T('System mit Griffen, abschließbares System', 'Sistem me doreza, sistem me kyçje', 'Handle system, locking system')),
       spec(L.sunSafety, T(
         'Low-E-Glas reduziert das Eindringen von UV-Strahlung in den Innenbereich. Das Sicherheitsglas bietet dank der integrierten Folie eine erhöhte Stoßfestigkeit',

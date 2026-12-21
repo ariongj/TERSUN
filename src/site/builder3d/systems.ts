@@ -218,7 +218,7 @@ export const SYSTEMS: SystemDef[] = [
 
 /**
  * Slide Luxury: the width each number of glass panels covers (cm, TERSUN flyer). 6 and 8 panels open to both
- * sides; the flyer gives no width for 8, so it follows the panel width of the others (at most 100 cm a panel).
+ * sides; the flyer gives no width for 8: 500–800 cm is TERSUN's decision (at most 100 cm a panel, as the others).
  */
 export const SLIDE_WIDTHS: Record<string, Span> = { '2': [150, 200], '3': [200, 300], '4': [250, 400], '5': [300, 500], '6': [400, 600], '8': [500, 800] };
 
