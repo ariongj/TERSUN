@@ -556,7 +556,7 @@ const DRAFTS: Draft[] = [
     description: T(
       'Das Komplettpaket: Glasdach, Aufglasmarkise, Samsung LED und Montage.',
       'Paketa e plotë: mbulojë xhami, tendë mbi xham, LED Samsung dhe montim.',
-      'The complete package: glass roof, over-glass awning, Samsung LED and installation.',
+      'The complete package: glass roof, glass roof awning, Samsung LED and installation.',
     ),
     price: 7400,
     images: img('awning', 4, 4),

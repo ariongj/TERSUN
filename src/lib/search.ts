@@ -27,7 +27,7 @@ function stem(w: string) {
 
 /**
  * A word ending in `st` plus at most one of the endings: "pergol" → pergola, pergolë, Pergolen; "markis" → Markise and
- * the German compound Aufdachmarkise; but "ngroh" (ngrohës, heater) does not reach "ngrohtë" (warm).
+ * the German compound Aufglasmarkise; but "ngroh" (ngrohës, heater) does not reach "ngrohtë" (warm).
  */
 const stemRe = (st: string) => new RegExp(`${st.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}${ENDINGS}?(?![a-z0-9])`);
 

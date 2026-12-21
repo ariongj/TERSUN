@@ -514,7 +514,7 @@ export function buildOffers(now: Date, discounts: Discount[], orders: Order[]): 
 const HERO_ALT: Record<string, L10n> = {
   '/images/hero/bioclimatic.webp': T('Bioklimatische Pergola auf einer Terrasse', 'Pergolë bioklimatike në tarracë', 'Bioclimatic pergola on a terrace'),
   '/images/hero/slide.webp': T('Slide-Glaswände an einer Terrasse', 'Mure xhami Slide në tarracë', 'Slide glass walls on a terrace'),
-  '/images/hero/awning.webp': T('Glasdach mit Aufdachmarkise', 'Mbulojë xhami me tendë sipër', 'Glass roof with over-glass awning'),
+  '/images/hero/awning.webp': T('Glasdach mit Aufglasmarkise', 'Mbulojë xhami me tendë sipër', 'Glass roof with awning'),
   '/images/hero/zip.webp': T('ZIP-Screens an einer Pergola', 'Perde Zip në pergolë', 'ZIP screens on a pergola'),
   '/images/hero/guillotine.webp': T('Guillotine-Glas an einer Lounge', 'Xham Guillotine në lounge', 'Guillotine glass on a lounge'),
 };
@@ -744,7 +744,7 @@ const SLOTS: [number, number, number, string, string, string][] = [
   [2, 11, 0, 'sv-3d', 'st-arta', 'Bioclimatic Wall – 3D-Planung'],
   [2, 8, 0, 'sv-montaza', 'st-markus', 'Montage Slide Luxury, 5 Scheiben'],
   [3, 9, 0, 'sv-service', 'st-blerim', 'Wartung Bioclimatic – Lamellen einstellen'],
-  [3, 14, 0, 'sv-mjerenje', 'st-gent', 'Aufdachmarkise über bestehendem Glasdach'],
+  [3, 14, 0, 'sv-mjerenje', 'st-gent', 'Aufglasmarkise über bestehendem Glasdach'],
   [4, 10, 0, 'sv-winter', 'st-blerim', 'Winter-Check Glasdach + Markise'],
   [7, 9, 0, 'sv-mjerenje', 'st-markus', 'Glasdach L-Form um die Hausecke'],
   [7, 11, 0, 'sv-konsultacija', 'st-arta', 'Slide oder Guillotine für die Loggia?'],
@@ -940,7 +940,7 @@ export function buildPurchaseOrders(now: Date): PurchaseOrder[] {
         { productId: 'p-zip', ordered: 24, received: 0, rejected: 0, cost: 210 },
         { productId: 'p-awning', ordered: 10, received: 0, rejected: 0, cost: 480 },
       ],
-      note: 'Tuch für ZIP-Screens und Aufdachmarkisen – Anthrazit und Steingrau.',
+      note: 'Tuch für ZIP-Screens und Aufglasmarkisen – Anthrazit und Steingrau.',
       createdAt: iso(now, -1),
     },
     {

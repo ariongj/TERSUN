@@ -759,8 +759,10 @@ export function createViewer(container, options) {
   const opts = options || {};
   const small = Math.min(window.innerWidth, window.innerHeight) < 700;
   const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+  // Without a graphics chip the processor draws every pixel: one picture pixel per CSS pixel, and nothing at rest.
+  const software = softwareWebgl();
   // Resolution: always full when the picture rests; in motion, what the device keeps up with (quality.js).
-  const gov = createGovernor(Math.min(window.devicePixelRatio || 1, 2));
+  const gov = createGovernor(Math.min(window.devicePixelRatio || 1, software ? 1 : 2));
   let ratio = gov.full;
   let dirty = true, lastMotion = -1e9; // something changed and must be drawn; when the picture last moved
   renderer.setPixelRatio(ratio);
@@ -1344,10 +1346,30 @@ export function createViewer(container, options) {
   const prevCam = new THREE.Vector3().copy(camera.position);
   controls.addEventListener('end', () => { dragging = false; released = performance.now(); });
 
+  // Frames the graphics side has been given but not finished. A device that draws slower than the page asks would
+  // otherwise pile them up without end, and the whole browser waits for that queue: the page freezes. So with
+  // three of them under way (normal is one or two) the next one waits for its turn.
+  const gl = renderer.getContext();
+  const inFlight = [];
+  function backlog() {
+    if (gl.isContextLost()) inFlight.length = 0;
+    while (inFlight.length && gl.getSyncParameter(inFlight[0], gl.SYNC_STATUS) === gl.SIGNALED) gl.deleteSync(inFlight.shift());
+    return inFlight.length >= (software ? 1 : 3);
+  }
+  function submitted() {
+    const sync = gl.fenceSync && gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (sync) { inFlight.push(sync); gl.flush(); }
+  }
+
+  // (after the browser took the graphics context away and gave it back, the old queue means nothing)
+  renderer.domElement.addEventListener('webglcontextrestored', () => { inFlight.length = 0; shadowsDirty(); });
+
+  let held = false; // the last frame had to wait for the graphics side
   function frame(now) {
     if (disposed) return;
     raf = requestAnimationFrame(frame);
     const t = now || performance.now();
+    if (backlog()) { held = true; return; }
     const ms = t - last;
     const dt = Math.min(0.25, ms / 1000);
     last = t;
@@ -1384,10 +1406,13 @@ export function createViewer(container, options) {
     // the GPU is left to the rest of the page. Rain needs every frame: it keeps the resolution of motion.
     const weak = gov.sustained < gov.full;
     const rest = t - lastMotion > 350 && !(weak && rain.visible);
+    if (rest && software && shown && !dirty) { run = 0; return; }
     if (rest && weak && shown && !dirty && t - lastDraw < Math.min(500, Math.max(100, restCost * 3))) { run = 0; return; }
     setRatio(rest ? gov.full : gov.sustained);
     if (rest) run = 0;
-    else if (++run >= 2) gov.sample(ms, t);
+    // (a frame longer than 250 ms counts as a hiccup, unless it was the graphics side that took so long)
+    else if (++run >= 2) gov.sample(held ? Math.min(ms, 250) : ms, t);
+    held = false;
 
     if (mode !== 'studio') {
       const wdt = Math.min(0.25, (t - lastDraw) / 1000);
@@ -1396,6 +1421,7 @@ export function createViewer(container, options) {
       if (rain.visible) rain.userData.step(wdt);
     }
     composer.render();
+    submitted();
     lastDraw = t;
     dirty = false;
     afterRest = rest && weak;
@@ -1492,11 +1518,24 @@ export function createViewer(container, options) {
   };
 }
 
-export function webglAvailable() {
+let support; // 'none', 'software' (drawn by the processor) or 'gpu'; asked once per page
+function webglSupport() {
+  if (support) return support;
+  support = 'none';
   try {
     const c = document.createElement('canvas');
-    return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl')));
-  } catch (e) {
-    return false;
-  }
+    const gl = window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'));
+    if (gl) {
+      const info = gl.getExtension('WEBGL_debug_renderer_info');
+      const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
+      support = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name) ? 'software' : 'gpu';
+      const lose = gl.getExtension('WEBGL_lose_context');
+      if (lose) lose.loseContext(); // only a question: give the context back
+    }
+  } catch (e) { /* no WebGL */ }
+  return support;
 }
+
+export const webglAvailable = () => webglSupport() !== 'none';
+/** WebGL without a graphics chip (old PC, remote desktop): it works, but slowly and at the expense of the page. */
+export const softwareWebgl = () => webglSupport() === 'software';

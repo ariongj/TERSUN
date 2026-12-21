@@ -89,7 +89,7 @@ export function priceOf(f: PriceFormula, s: SystemDef, st: Sized): Price {
     const n = guillotinePanels(st.h);
     add(`panels:${n}`, T(`Sondersystem mit ${n} Glasflügeln`, `Sistem special me ${n} xhama`, `Special system with ${n} panels`), rule.options[`panels:${n}`]);
   }
-  if (s.id === 'glassroof' && st.preview > 0) add('awning:on', T('Aufdachmarkise', 'Tendë mbi xham', 'Over-glass awning'), rule.options['awning:on']);
+  if (s.id === 'glassroof' && st.preview > 0) add('awning:on', T('Aufglasmarkise', 'Tendë mbi xham', 'Glass roof awning'), rule.options['awning:on']);
 
   if (st.values.led === true && (rule.ledFixed || rule.ledPerM)) {
     // light lines run around a roof, along the width of anything else

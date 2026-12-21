@@ -113,7 +113,7 @@ const T = defineDict({
     resetText: 'All rates and surcharges are replaced by the starting values. Nothing is stored until you save.',
     saved: 'Price formula saved — the website and the sales configurator calculate with it from now on',
     panels: 'Special system with {n} panels',
-    awning: 'Over-glass awning',
+    awning: 'Glass roof awning',
   },
 });
 

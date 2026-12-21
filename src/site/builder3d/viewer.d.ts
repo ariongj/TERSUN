@@ -76,3 +76,5 @@ export interface CreateViewerOptions {
 
 export function createViewer(container: HTMLElement, options?: CreateViewerOptions): Viewer;
 export function webglAvailable(): boolean;
+/** WebGL without a graphics chip (old PC, remote desktop): it works, but slowly and at the expense of the page. */
+export function softwareWebgl(): boolean;

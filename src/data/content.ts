@@ -51,7 +51,7 @@ export const DEFAULT_SETTINGS: Settings = {
   demoBanner: true,
   seo: {
     title: 'TERSUN — Beyond Outdoor Living',
-    description: 'Bioclimatic pergolas, glass roofs, over-glass awnings, Guillotine and Slide glass, ZIP screens. Design yours in 3D.',
+    description: 'Bioclimatic pergolas, glass roofs, glass roof awnings, Guillotine and Slide glass, ZIP screens. Design yours in 3D.',
   },
   adminEmail: 'admin@tersun.com',
   priceFormula: DEFAULT_PRICE_FORMULA,
@@ -340,7 +340,7 @@ export const PROJECTS: Project[] = [
     location: 'Stuttgart',
     year: 2025,
     tags: [TAG.glass, TAG.awning],
-    summary: T('Glasdach mit Aufdachmarkise.', 'Mbulojë xhami me tendë mbi xham.', 'Glass roof with over-glass awning.'),
+    summary: T('Glasdach mit Aufglasmarkise.', 'Mbulojë xhami me tendë mbi xham.', 'Glass roof with awning.'),
     image: '/images/p/awning-4.webp',
     featured: true,
   },
@@ -555,7 +555,7 @@ export function buildPosts(now = new Date()): Post[] {
 ## Glasdach
 - Volles Tageslicht, auch im Winter
 - Perfekt mit Slide-Wänden zum Wintergarten
-- Mit Aufdachmarkise gegen Hitze
+- Mit Aufglasmarkise gegen Hitze
 
 > Unsicher? Testen Sie beide im 3D-Builder.`,
         `## Bioklimatike
@@ -577,7 +577,7 @@ export function buildPosts(now = new Date()): Post[] {
 ## Glass roof
 - Full daylight, even in winter
 - Perfect with Slide walls as a winter garden
-- With an over-glass awning against the heat
+- With a glass roof awning against the heat
 
 > Not sure? Try both in the 3D Builder.`,
       ),

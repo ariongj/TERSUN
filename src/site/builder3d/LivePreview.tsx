@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Lamp, Loader2, Moon, Move3d, Sun } from 'lucide-react';
 import { defineDict, useDict } from '@/i18n';
 import { cn } from '@/lib/utils';
-import { createViewer, webglAvailable, type Viewer, type ViewerMode } from './viewer';
+import { createViewer, softwareWebgl, webglAvailable, type Viewer, type ViewerMode } from './viewer';
 import { sizeOf } from '@/lib/imageSize';
 
 const D = defineDict({
@@ -16,14 +16,15 @@ export const LIVE_POSTER = '/images/misc/builder-live.webp';
 
 /**
  * The real 3D builder scene, embedded on the homepage: a bioclimatic pergola with LED and the lounge,
- * slowly turning; visitors can drag it and switch the scene. Falls back to a still when WebGL is missing.
+ * slowly turning; visitors can drag it and switch the scene. Falls back to a still when WebGL is missing
+ * or has no graphics chip behind it (a turning scene would then slow the whole page down).
  */
 export default function LivePreview({ fallback }: { fallback: string }) {
   const t = useDict(D);
   const ref = useRef<HTMLDivElement>(null);
   const viewer = useRef<Viewer | null>(null);
   const [mode, setMode] = useState<ViewerMode>('studio');
-  const [gl] = useState(() => webglAvailable());
+  const [gl] = useState(() => webglAvailable() && !softwareWebgl());
   const [touched, setTouched] = useState(false);
   const [ready, setReady] = useState(false);
 

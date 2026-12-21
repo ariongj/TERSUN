@@ -12,7 +12,7 @@ import { money, num } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { href } from '@/lib/paths';
 import { usePageTitle } from '@/site/layout/SiteLayout';
-import { createViewer, webglAvailable, type Viewer, type ViewerMode, type ViewerOptions, type ViewerView } from './viewer';
+import { createViewer, softwareWebgl, webglAvailable, type Viewer, type ViewerMode, type ViewerOptions, type ViewerView } from './viewer';
 import { AWNING_D2, FABRIC_COLORS, FRAME_COLORS, SYSTEMS, dimsOf, fieldShown, fitSize, guillotinePanels, productFor, systemById, systemForProduct, type SystemDef } from './systems';
 import { areaOf, lWing, priceOf } from './pricing';
 import { encodeState, startState, variantState, type State } from './state';
@@ -276,7 +276,8 @@ export default function Builder3DPage({ sales }: { sales?: SalesMode }) {
   const [mode, setMode] = useState<ViewerMode>('day');
   const [view, setView] = useState<ViewerView>('corner');
   const [showDims, setShowDims] = useState(true);
-  const [rotate, setRotate] = useState(true);
+  // (without a graphics chip the model stands still until the visitor turns it)
+  const [rotate, setRotate] = useState(() => !softwareWebgl());
   const [quoteOpen, setQuoteOpen] = useState(false);
   const [calcOpen, setCalcOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -343,7 +344,7 @@ export default function Builder3DPage({ sales }: { sales?: SalesMode }) {
     const v = createViewer(stageRef.current, { keepView: true, labels: { w: true }, onInteract: () => setRotate(false), onReady: () => setReady3d(true) });
     viewerRef.current = v;
     if (import.meta.env.DEV) (window as unknown as { __viewer?: Viewer }).__viewer = v; // for scripted renders
-    v.setAutoRotate(true);
+    v.setAutoRotate(!softwareWebgl());
     return () => {
       v.dispose();
       viewerRef.current = null;
