@@ -380,7 +380,7 @@ export const PROJECTS: Project[] = [
     location: 'Tirana',
     year: 2026,
     tags: [TAG.slide],
-    summary: T('Slide Premium mit Panoramablick.', 'Slide Premium me pamje panoramike.', 'Slide Premium with a panoramic view.'),
+    summary: T('Slide Luxury mit Panoramablick.', 'Slide Luxury me pamje panoramike.', 'Slide Luxury with a panoramic view.'),
     image: '/images/p/slide-2.webp',
     featured: false,
   },

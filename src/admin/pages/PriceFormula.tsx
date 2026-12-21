@@ -47,7 +47,7 @@ const T = defineDict({
     resetText: 'Alle Sätze und Zuschläge werden durch die Ausgangswerte ersetzt. Gespeichert wird erst mit „Speichern“.',
     saved: 'Preisformel gespeichert — Website und Verkaufskonfigurator rechnen ab sofort damit',
     panels: 'Sondersystem mit {n} Glasflügeln',
-    awning: 'Aufdachmarkise',
+    awning: 'Aufglasmarkise',
   },
   sq: {
     desc: 'Me këtë formulë llogarisin konfiguratori 3D i faqes (si çmim orientues) dhe konfiguratori i ekipit të shitjes (saktë, me kalkulim).',

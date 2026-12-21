@@ -31,7 +31,15 @@ export const startState = (s: SystemDef, code: string | null, productId: string 
 
 /** Pack a configuration into a short URL value, e.g. "450.350.260.0.0.35.0001" (sizes, colours, slider, options). */
 export function encodeState(s: SystemDef, st: State) {
-  const opts = s.fields.map((f) => (f.kind === 'toggle' ? (st.values[f.key] ? 1 : 0) : Math.max(0, f.choices.findIndex((c) => c.id === st.values[f.key])))).join('');
+  const opts = s.fields
+    .map((f) =>
+      f.kind === 'toggle'
+        ? st.values[f.key] ? 1 : 0
+        : f.kind === 'range'
+          ? Math.min(9, Math.max(0, Math.round(((Number(st.values[f.key]) || f.range[2]) - f.range[0]) / f.step)))
+          : Math.max(0, f.choices.findIndex((c) => c.id === st.values[f.key])),
+    )
+    .join('');
   const ci = Math.max(0, FRAME_COLORS.findIndex((c) => c.id === st.color)), fi = Math.max(0, FABRIC_COLORS.findIndex((c) => c.id === st.fabric));
   return [st.w, st.d, st.h, ci, fi, st.preview, opts || 'x'].join('.');
 }
@@ -48,11 +56,15 @@ export function decodeState(s: SystemDef, code: string | null): State | null {
     return Number.isFinite(n) ? Math.min(max, Math.max(min, min + Math.round((n - min) / step) * step)) : fallback;
   };
   const values = { ...base.values };
-  s.fields.forEach((f, i) => {
+  // a code from before the system had its current options keeps the defaults rather than misreading them
+  if (p[6].length === s.fields.length) s.fields.forEach((f, i) => {
     const d = Number(p[6][i]);
     if (!Number.isInteger(d)) return;
     if (f.kind === 'toggle') {
       if (d === 0 || d === 1) values[f.key] = d === 1;
+    } else if (f.kind === 'range') {
+      const v = f.range[0] + d * f.step;
+      if (v <= f.range[1]) values[f.key] = String(v);
     } else if (f.choices[d]) values[f.key] = f.choices[d].id;
   });
   const r = dimsOf(s, values);

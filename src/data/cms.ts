@@ -11,7 +11,7 @@ import { refundForLines } from '@/lib/orders';
 import { round2 } from '@/lib/utils';
 import { DEFAULT_SETTINGS } from './content';
 import { DEFAULT_PRICE_FORMULA } from '@/lib/priceFormula';
-import { FRAME_COLORS, fitSize, systemById } from '@/site/builder3d/systems';
+import { FRAME_COLORS, fieldShown, fitSize, systemById } from '@/site/builder3d/systems';
 import { areaOf, priceOf } from '@/site/builder3d/pricing';
 import { encodeState, initialState } from '@/site/builder3d/state';
 
@@ -742,7 +742,7 @@ const SLOTS: [number, number, number, string, string, string][] = [
   [1, 10, 0, 'sv-mjerenje', 'st-gent', 'Perde Zip për 4 dritare'],
   [2, 9, 0, 'sv-konsultacija', 'st-milica', 'Balkon schließen – Guillotine'],
   [2, 11, 0, 'sv-3d', 'st-arta', 'Bioclimatic Wall – 3D-Planung'],
-  [2, 8, 0, 'sv-montaza', 'st-markus', 'Montage Slide Premium, 5 Paneele'],
+  [2, 8, 0, 'sv-montaza', 'st-markus', 'Montage Slide Luxury, 5 Scheiben'],
   [3, 9, 0, 'sv-service', 'st-blerim', 'Wartung Bioclimatic – Lamellen einstellen'],
   [3, 14, 0, 'sv-mjerenje', 'st-gent', 'Aufdachmarkise über bestehendem Glasdach'],
   [4, 10, 0, 'sv-winter', 'st-blerim', 'Winter-Check Glasdach + Markise'],
@@ -1148,9 +1148,9 @@ function configuredLine(systemId: string, size: { w?: number; d?: number; h?: nu
     ['Dimensionet', [st.w, sys.dims.d ? st.d : null, st.h].filter(Boolean).join(' × ') + ' cm'],
     ['Sipërfaqja', `${(Math.round(areaOf(sys, st) / 1000) / 10).toString().replace('.', ',')} m²`],
     ['Konstruksioni', `${FRAME_COLORS.find((c) => c.id === st.color)?.label.sq} (${st.color})`],
-    ...sys.fields.map((f): [string, string] => {
+    ...sys.fields.filter((f) => fieldShown(f, st.values)).map((f): [string, string] => {
       const v = st.values[f.key];
-      return [f.label.sq, f.kind === 'toggle' ? (v ? 'Po' : 'Jo') : (f.choices.find((c) => c.id === v)?.label.sq ?? '')];
+      return [f.label.sq, f.kind === 'toggle' ? (v ? 'Po' : 'Jo') : f.kind === 'range' ? `${v} cm` : (f.choices.find((c) => c.id === v)?.label.sq ?? '')];
     }),
   ];
   return {
@@ -1297,9 +1297,9 @@ export function buildMenus(): Menu[] {
   const categories = () => [
     cat('cat-bioclimatic', T('Bioklimatische Pergola', 'Sistemi Bioklimatik', 'Bioclimatic System')),
     cat('cat-glass-roof', T('Glasdach', 'Mbulojë Xhami', 'Glass Roof')),
-    cat('cat-awning', T('Aufdachmarkise', 'Tendë mbi Xham', 'Over-Glass Awning')),
+    cat('cat-awning', T('Aufglasmarkise', 'Tendë mbi Xham', 'Glass Roof Awning')),
     cat('cat-guillotine', T('Guillotine Premium', 'Guillotine Premium', 'Guillotine Premium')),
-    cat('cat-slide', T('Slide Premium', 'Slide Premium', 'Slide Premium')),
+    cat('cat-slide', T('Slide Luxury', 'Slide Luxury', 'Slide Luxury')),
     cat('cat-zip', T('ZIP-Screen', 'Perde Zip', 'ZIP Screen')),
     cat('cat-accessories', T('Zubehör', 'Aksesorë', 'Accessories')),
   ];

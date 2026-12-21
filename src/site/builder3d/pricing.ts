@@ -11,12 +11,19 @@ export type Sized = { w: number; d: number; h: number; preview: number; values: 
 export const lWing = (s: SystemDef, st: Sized) => (s.id === 'glassroof' && st.values.layout === 'l-shape' ? Math.min(Math.max(250, st.w * 0.6), 400) : 0);
 
 /** Covered area in cm²: roofs width × depth (plus the wing of a corner roof), walls and screens width × height. */
-export const areaOf = (s: SystemDef, st: Sized) => (s.dims.d ? (st.w + lWing(s, st)) * st.d : st.w * st.h);
+export const areaOf = (s: SystemDef, st: Sized) => {
+  // two awnings with different projections: each covers half the width at its own depth
+  if (s.id === 'awning' && st.values.form === 'double-diff') return (st.w / 2) * (st.d + awningD2(st));
+  return s.dims.d ? (st.w + lWing(s, st)) * st.d : st.w * st.h;
+};
+
+/** The projection of the second awning (cm) when the two have different projections. */
+export const awningD2 = (st: Sized) => Number(st.values.d2) || 250;
 
 /** The options a system starts with (first choice of each field, toggles on). */
 export function defaultValues(s: SystemDef) {
   const values: Record<string, string | boolean> = {};
-  for (const f of s.fields) values[f.key] = f.kind === 'toggle' ? true : f.choices[0].id;
+  for (const f of s.fields) values[f.key] = f.kind === 'toggle' ? true : f.kind === 'range' ? String(f.range[2]) : f.choices[0].id;
   if (s.id === 'slide') values.tracks = '4';
   return values;
 }
@@ -86,7 +93,7 @@ export function priceOf(f: PriceFormula, s: SystemDef, st: Sized): Price {
 
   if (st.values.led === true && (rule.ledFixed || rule.ledPerM)) {
     // light lines run around a roof, along the width of anything else
-    const run = s.dims.d ? (2 * (st.w + st.d)) / 100 : st.w / 100;
+    const run = s.dims.d ? (2 * (st.w + Math.max(st.d, s.id === 'awning' && st.values.form === 'double-diff' ? awningD2(st) : 0))) / 100 : st.w / 100;
     lines.push({ key: 'led', label: T('LED-Beleuchtung', 'Ndriçim LED', 'LED lighting'), detail: `${rule.ledFixed} € + ${n1(run)} m × ${rule.ledPerM} €`, amount: r2(rule.ledFixed + rule.ledPerM * run) });
   }
 

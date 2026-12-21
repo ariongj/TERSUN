@@ -6,7 +6,12 @@ const T = (de: string, sq: string, en: string): L10n => ({ de, sq, en });
 export type Choice = { id: string; label: L10n; hex?: string };
 export type Field =
   | { key: string; kind: 'choice'; label: L10n; choices: Choice[] }
-  | { key: string; kind: 'toggle'; label: L10n };
+  | { key: string; kind: 'toggle'; label: L10n }
+  /** a second size slider (cm, stored as text); at most 10 steps, so a shared link keeps it in one digit */
+  | { key: string; kind: 'range'; label: L10n; range: [number, number, number]; step: number; when?: (values: Record<string, string | boolean>) => boolean };
+
+/** Whether a field applies to the chosen form (a range field can belong to one form only). */
+export const fieldShown = (f: Field, values: Record<string, string | boolean>) => f.kind !== 'range' || !f.when || f.when(values);
 
 /**
  * A catalogue product the system stands for. `values` are the options that make it this product: they are
@@ -133,12 +138,22 @@ export const SYSTEMS: SystemDef[] = [
     categoryId: 'cat-awning',
     productId: 'p-awning',
     variants: [{ productId: 'p-awning' }, { productId: 'p-awning-combo' }],
-    name: T('Aufdachmarkise', 'Tendë mbi Xham', 'Over-Glass Awning'),
+    name: T('Aufglasmarkise', 'Tendë mbi Xham', 'Glass Roof Awning'),
     image: '/images/cat/awning.webp',
-    dims: { w: [250, 700, 500], d: [200, 500, 350], h: [200, 300, 240] },
+    // TERSUN flyer: one awning 100–600 cm wide, 100–500 cm projection; the double forms are two of them side by side
+    dims: { w: [100, 600, 500], d: [100, 500, 350], h: [200, 300, 240] },
+    limits: (v) => ({ w: v.form === 'double' || v.form === 'double-diff' ? [200, 1200] : undefined }),
     preview: { key: 'extension', label: T('Ausfahrt', 'Hapja', 'Extension'), min: 0, max: 100, value: 80, unit: '%' },
     fabric: true,
-    fields: [led],
+    fields: [
+      { key: 'form', kind: 'choice', label: T('Montageform', 'Forma e montimit', 'Mounting form'), choices: [
+        { id: 'single', label: T('Einzeln montiert', 'E montuar veçmas', 'Installed separately') },
+        { id: 'double', label: T('Doppelt montiert', 'E montuar dyshe', 'Double installation') },
+        { id: 'double-diff', label: T('Doppelt, unterschiedliche Ausladung', 'Dyshe me shtrirje të ndryshme', 'Double, different extensions') },
+      ] },
+      { key: 'd2', kind: 'range', label: T('Ausladung rechts', 'Shtrirja djathtas', 'Right projection'), range: [100, 500, 250], step: 50, when: (v) => v.form === 'double-diff' },
+      led,
+    ],
   },
   {
     id: 'guillotine',
@@ -162,12 +177,14 @@ export const SYSTEMS: SystemDef[] = [
     categoryId: 'cat-slide',
     productId: 'p-slide',
     variants: [{ productId: 'p-slide' }, { productId: 'p-slide-wintergarden' }],
-    name: T('Slide Premium', 'Slide Premium', 'Slide Premium'),
+    name: T('Slide Luxury', 'Slide Luxury', 'Slide Luxury'),
     image: '/images/cat/slide.webp',
-    dims: { w: [100, 400, 400], h: [100, 300, 240] },
+    // TERSUN flyer: height 100–300 cm; the width range follows the number of glass panels (SLIDE_WIDTHS)
+    dims: { w: [150, 800, 400], h: [100, 300, 240] },
+    limits: (v) => ({ w: SLIDE_WIDTHS[String(v.tracks)] }),
     preview: { key: 'open', label: T('Öffnung', 'Hapja', 'Opening'), min: 0, max: 100, value: 30, unit: '%' },
     fields: [
-      { key: 'tracks', kind: 'choice', label: T('Paneele', 'Panele', 'Panels'), choices: ['3', '4', '5', '6'].map((n) => ({ id: n, label: T(n, n, n) })) },
+      { key: 'tracks', kind: 'choice', label: T('Glasscheiben', 'Xhamat', 'Glass panels'), choices: ['2', '3', '4', '5', '6', '8'].map((n) => ({ id: n, label: T(n, n, n) })) },
     ],
   },
   {
@@ -191,6 +208,12 @@ export const SYSTEMS: SystemDef[] = [
     ],
   },
 ];
+
+/**
+ * Slide Luxury: the width each number of glass panels covers (cm, TERSUN flyer). 6 and 8 panels open to both
+ * sides; the flyer gives no width for 8, so it follows the panel width of the others (at most 100 cm a panel).
+ */
+export const SLIDE_WIDTHS: Record<string, Span> = { '2': [150, 200], '3': [200, 300], '4': [250, 400], '5': [300, 500], '6': [400, 600], '8': [500, 800] };
 
 /** Guillotine: the number of glass panels the height takes (2 to 200 cm, 3 to 320 cm, 4 above). */
 export const guillotinePanels = (h: number) => (h <= 200 ? 2 : h <= 320 ? 3 : 4);

@@ -79,7 +79,7 @@ export const DEFAULT_PRICE_FORMULA: PriceFormula = {
         'awning:on': { fixed: 900, perM2: 85 },
       },
     },
-    awning: { fixed: 800, perM2: 95, min: 1500, ledFixed: 150, ledPerM: 18, options: {} },
+    awning: { fixed: 800, perM2: 95, min: 1500, ledFixed: 150, ledPerM: 18, options: { 'form:double': { fixed: 600 }, 'form:double-diff': { fixed: 750 } } },
     guillotine: {
       fixed: 1400,
       perM2: 380,
@@ -94,7 +94,7 @@ export const DEFAULT_PRICE_FORMULA: PriceFormula = {
       min: 1200,
       ledFixed: 0,
       ledPerM: 0,
-      options: { 'tracks:4': { pct: 12 }, 'tracks:5': { pct: 24 }, 'tracks:6': { pct: 36 } },
+      options: { 'tracks:4': { pct: 12 }, 'tracks:5': { pct: 24 }, 'tracks:6': { pct: 36 }, 'tracks:8': { pct: 48 } },
     },
     zip: { fixed: 350, perM2: 95, min: 600, ledFixed: 0, ledPerM: 0, options: {} },
   },

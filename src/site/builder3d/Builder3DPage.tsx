@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { href } from '@/lib/paths';
 import { usePageTitle } from '@/site/layout/SiteLayout';
 import { createViewer, webglAvailable, type Viewer, type ViewerMode, type ViewerOptions, type ViewerView } from './viewer';
-import { FABRIC_COLORS, FRAME_COLORS, SYSTEMS, dimsOf, fitSize, guillotinePanels, productFor, systemById, systemForProduct, type SystemDef } from './systems';
+import { FABRIC_COLORS, FRAME_COLORS, SYSTEMS, dimsOf, fieldShown, fitSize, guillotinePanels, productFor, systemById, systemForProduct, type SystemDef } from './systems';
 import { areaOf, lWing, priceOf } from './pricing';
 import { encodeState, startState, variantState, type State } from './state';
 import { resolveFormula } from '@/lib/priceFormula';
@@ -209,7 +209,7 @@ function viewerParams(s: SystemDef, st: State): { type: SystemDef['id']; o: View
       }
       break;
     case 'awning':
-      Object.assign(o, { led: !!v.led, fabric: hexOf(FABRIC_COLORS, st.fabric), extension: st.preview / 100 });
+      Object.assign(o, { form: v.form, d2: v.form === 'double-diff' ? Number(v.d2) || 250 : undefined, led: !!v.led, fabric: hexOf(FABRIC_COLORS, st.fabric), extension: st.preview / 100 });
       break;
     case 'slide':
       Object.assign(o, { tracks: Number(v.tracks), open: st.preview / 100 });
@@ -417,8 +417,9 @@ export default function Builder3DPage({ sales }: { sales?: SalesMode }) {
     rows.push([t('frame'), `${l(FRAME_COLORS.find((c) => c.id === state.color)?.label)} (${state.color})`]);
     if (system.fabric || (system.id === 'glassroof' && state.preview > 0)) rows.push([t('fabric'), l(FABRIC_COLORS.find((c) => c.id === state.fabric)?.label)]);
     for (const f of system.fields) {
+      if (!fieldShown(f, state.values)) continue;
       const v = state.values[f.key];
-      rows.push([l(f.label), f.kind === 'toggle' ? (v ? t('on') : t('off')) : l(f.choices.find((c) => c.id === v)?.label)]);
+      rows.push([l(f.label), f.kind === 'toggle' ? (v ? t('on') : t('off')) : f.kind === 'range' ? `${v} cm` : l(f.choices.find((c) => c.id === v)?.label)]);
     }
     if (system.id === 'glassroof') rows.push([l(system.preview.label), state.preview > 0 ? t('on') : t('off')]);
     return rows;
@@ -635,10 +636,12 @@ export default function Builder3DPage({ sales }: { sales?: SalesMode }) {
   const optionsBlock = (
       <>
             {/* options */}
-            {system.fields.map((f) => (
+            {system.fields.filter((f) => fieldShown(f, state.values)).map((f) => (
               <section key={f.key}>
-                <PanelLabel>{l(f.label)}</PanelLabel>
-                {f.kind === 'toggle' ? (
+                {f.kind !== 'range' && <PanelLabel>{l(f.label)}</PanelLabel>}
+                {f.kind === 'range' ? (
+                  <Range label={l(f.label)} value={Number(state.values[f.key]) || f.range[2]} range={f.range} step={f.step} unit="cm" onChange={(v) => setValue(f.key, String(v))} />
+                ) : f.kind === 'toggle' ? (
                   <div className="flex gap-2">
                     {[true, false].map((on) => (
                       <Chip key={String(on)} active={state.values[f.key] === on} onClick={() => setValue(f.key, on)}>

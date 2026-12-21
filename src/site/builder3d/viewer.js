@@ -462,6 +462,13 @@ function glassRoof(k, withAwning) {
     const wing = Math.min(Math.max(2.5, w * 0.6), 4);
     place(() => glassRoofUnit(k, w, d, { wall: false, rear: true, awning: withAwning }), 0, 0);
     place(() => glassRoofUnit(k, wing, d, { wall: false, rear: true, awning: withAwning }), -w / 2 + d / 2, d / 2 + wing / 2, Math.PI / 2);
+  } else if (withAwning && (o.form === 'double' || o.form === 'double-diff')) {
+    // two awnings side by side on the house wall (TERSUN flyer), each on its own roof; with different
+    // extensions the right one reaches d2 out from the same wall
+    const half = w / 2;
+    const d2 = o.form === 'double-diff' && o.d2 ? o.d2 * CM : d;
+    place(() => glassRoofUnit(k, half, d, { wall: true, rear: false, awning: true }), -half / 2, 0);
+    place(() => glassRoofUnit(k, half, d2, { wall: true, rear: false, awning: true }), half / 2, -d / 2 + d2 / 2);
   } else {
     const free = o.layout === 'free';
     place(() => glassRoofUnit(k, w, d, { wall: !free, rear: free, awning: withAwning }), 0, 0);
@@ -525,12 +532,15 @@ function guillotine(k) {
   };
 }
 
+// Slide Luxury (TERSUN flyer): 2–5 panels slide to one side; 6 and 8 are split in the middle and open to both sides.
 function slide(k) {
   const o = k.o;
   const w = o.w * CM, h = o.h * CM;
   const n = THREE.MathUtils.clamp(Math.round(o.tracks || 4), 2, 8);
+  const split = n >= 6;
+  const per = split ? n / 2 : n; // panels (and tracks) per side
   enclosure(k, w, h);
-  const frame = 0.08, depth = 0.06 + n * 0.03;
+  const frame = 0.08, depth = 0.06 + per * 0.03;
   k.box(w, frame, depth, 0, frame / 2, 0);
   k.box(w, frame, depth, 0, h - frame / 2, 0);
   k.box(0.04, h, depth, -w / 2 + 0.02, h / 2, 0);
@@ -543,16 +553,25 @@ function slide(k) {
     const stile = new THREE.Mesh(new THREE.BoxGeometry(0.03, h - 2 * frame, 0.025), k.m.frame);
     stile.position.x = pw / 2 - 0.015; stile.castShadow = true; g.add(stile);
     const stile2 = stile.clone(); stile2.position.x = -pw / 2 + 0.015; g.add(stile2);
-    g.position.set(0, h / 2, depth / 2 - 0.02 - i * 0.03);
+    // handle on the panel that is pulled (the last one of each side)
+    const side = split && i >= per ? -1 : 1, j = split && i >= per ? n - 1 - i : i;
+    if (j === per - 1) {
+      const grip = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.22, 0.03), k.m.frame);
+      grip.position.set(side * (pw / 2 - 0.05), 0, 0.02); g.add(grip);
+    }
+    g.position.set(0, h / 2, depth / 2 - 0.02 - j * 0.03);
+    g.userData = { side, j };
     k.group.add(g);
     panes.push(g);
   }
   k.anim = (a) => {
     const open = a.open == null ? 0.3 : a.open;
-    panes.forEach((g, i) => {
-      const closed = -w / 2 + 0.04 + pw / 2 + i * (pw - 0.04);
-      const stacked = -w / 2 + 0.04 + pw / 2 + i * 0.05;
-      g.position.x = closed + (stacked - closed) * open;
+    panes.forEach((g) => {
+      const { side, j } = g.userData;
+      // measured from the jamb the side stacks at: the left one (side 1) or, for the right half, the right one
+      const closed = 0.04 + pw / 2 + j * (pw - 0.04);
+      const stacked = 0.04 + pw / 2 + j * 0.05;
+      g.position.x = side * (-w / 2 + closed + (stacked - closed) * open);
     });
   };
 }
