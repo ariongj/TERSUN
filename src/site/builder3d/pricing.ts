@@ -1,6 +1,6 @@
 import type { L10n } from '@/lib/types';
 import type { PriceFormula, Surcharge } from '@/lib/priceFormula';
-import { dimsOf, guillotinePanels, type SystemDef } from './systems';
+import { AWNING_D2, dimsOf, guillotinePanels, type SystemDef } from './systems';
 
 const T = (de: string, sq: string, en: string): L10n => ({ de, sq, en });
 
@@ -18,7 +18,7 @@ export const areaOf = (s: SystemDef, st: Sized) => {
 };
 
 /** The projection of the second awning (cm) when the two have different projections. */
-export const awningD2 = (st: Sized) => Number(st.values.d2) || 250;
+export const awningD2 = (st: Sized) => Number(st.values.d2) || AWNING_D2;
 
 /** The options a system starts with (first choice of each field, toggles on). */
 export function defaultValues(s: SystemDef) {

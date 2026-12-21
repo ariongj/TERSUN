@@ -19,7 +19,7 @@ export interface ViewerOptions {
   glass?: string;
   side?: 'none' | 'zip' | 'guillotine' | 'slide' | 'panel';
   tracks?: number;
-  /** awning: single / double / double-diff (two awnings side by side, the right one with projection d2 in cm) */
+  /** awning: single / double / double-diff (two awnings side by side, the left one with projection d2 in cm) */
   form?: string;
   d2?: number;
   led?: boolean;

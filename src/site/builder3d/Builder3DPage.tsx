@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { href } from '@/lib/paths';
 import { usePageTitle } from '@/site/layout/SiteLayout';
 import { createViewer, webglAvailable, type Viewer, type ViewerMode, type ViewerOptions, type ViewerView } from './viewer';
-import { FABRIC_COLORS, FRAME_COLORS, SYSTEMS, dimsOf, fieldShown, fitSize, guillotinePanels, productFor, systemById, systemForProduct, type SystemDef } from './systems';
+import { AWNING_D2, FABRIC_COLORS, FRAME_COLORS, SYSTEMS, dimsOf, fieldShown, fitSize, guillotinePanels, productFor, systemById, systemForProduct, type SystemDef } from './systems';
 import { areaOf, lWing, priceOf } from './pricing';
 import { encodeState, startState, variantState, type State } from './state';
 import { resolveFormula } from '@/lib/priceFormula';
@@ -209,7 +209,7 @@ function viewerParams(s: SystemDef, st: State): { type: SystemDef['id']; o: View
       }
       break;
     case 'awning':
-      Object.assign(o, { form: v.form, d2: v.form === 'double-diff' ? Number(v.d2) || 250 : undefined, led: !!v.led, fabric: hexOf(FABRIC_COLORS, st.fabric), extension: st.preview / 100 });
+      Object.assign(o, { form: v.form, d2: v.form === 'double-diff' ? Number(v.d2) || AWNING_D2 : undefined, led: !!v.led, fabric: hexOf(FABRIC_COLORS, st.fabric), extension: st.preview / 100 });
       break;
     case 'slide':
       Object.assign(o, { tracks: Number(v.tracks), open: st.preview / 100 });

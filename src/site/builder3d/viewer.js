@@ -348,7 +348,7 @@ function glassRoofUnit(k, w, d, opt) {
   const slope = Math.atan2(rise, d);
   const yAt = (z) => h + rise * ((z1 - z) / d);
 
-  if (opt.wall) k.wall(w, hr, z0);
+  if (opt.wall) k.wall(w, opt.wallH || hr, z0);
 
   // front posts and gutter
   // one field per 3.5 m of width: 2 posts up to 3.5 m, 3 up to 7 m, 4 up to 10.5 m
@@ -401,41 +401,54 @@ function glassRoofUnit(k, w, d, opt) {
   let awningAnim = null;
   if (withAwning) {
     const below = o.position === 'below';
-    const lift = below ? -0.2 : 0.3;
-    const fabricColor = new THREE.Color(o.fabric || '#d8d2c6');
-    const fabricMat = new THREE.MeshStandardMaterial({ color: fabricColor, roughness: 0.92, side: THREE.DoubleSide });
+    // TERSUN flyer profiles: side profiles 6.28 × 8 cm on 13 cm stands above the rafters, motor box 17 × 15 cm
+    // at the house side, front profile 12 × 7 cm. `opt.awnings: 2` lays two awnings side by side on one roof.
+    const stand = 0.13, railW = 0.063, railH = 0.08, boxD = 0.17, boxH = 0.15, barD = 0.12, barH = 0.07;
+    const fabricMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(o.fabric || '#d8d2c6'), roughness: 0.92, side: THREE.DoubleSide });
     const awn = new THREE.Group();
-    awn.position.set(0, (h + hr) / 2 + lift, 0);
-    awn.rotation.x = slope;
-    k.group.add(awn);
-    const cassette = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, 0.2), k.m.frame);
-    cassette.position.set(0, 0, -len / 2 + 0.1); cassette.castShadow = true;
-    awn.add(cassette);
-    const fabric = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.1, 1), fabricMat);
-    fabric.rotation.x = -Math.PI / 2; fabric.castShadow = true; fabric.receiveShadow = true;
-    awn.add(fabric);
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, 0.08), k.m.frame);
-    bar.castShadow = true;
-    awn.add(bar);
-    if (!below) {
-      [x0 + 0.03, x1 - 0.03].forEach((x) => k.box(0.05, lift + 0.05, 0.05, x, h + lift / 2, z1 - 0.1));
-      // guide rails along the sides
-      [x0 + 0.03, x1 - 0.03].forEach((x) => {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.05, len - 0.2), k.m.frame);
-        rail.position.set(x, 0, 0.1); rail.castShadow = true; awn.add(rail);
-      });
-    }
+    awn.position.y = below ? -0.2 : 0.06 + stand + railH / 2; // the rafters' top edge lies 6 cm above the roof's centre line
+    roof.add(awn);
+    const mesh = (geo, mat, x, y, z) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+      awn.add(m);
+      return m;
+    };
+    const parts = opt.awnings === 2 ? [[x0, 0], [0, x1]] : [[x0, x1]];
+    const zBox = -len / 2 + boxD / 2 + 0.02, zStart = zBox + boxD / 2;
+    const moves = parts.map(([xa, xb]) => {
+      const pw = xb - xa, cx = (xa + xb) / 2;
+      const box = mesh(new THREE.CylinderGeometry(boxD / 2, boxD / 2, pw - 0.01, 24), k.m.frame, cx, -railH / 2 + boxH / 2, zBox);
+      box.rotation.z = Math.PI / 2; box.scale.x = boxH / boxD;
+      const fabric = mesh(new THREE.PlaneGeometry(pw - 2 * railW, 1), fabricMat, cx, 0.015, 0);
+      fabric.rotation.x = -Math.PI / 2;
+      const bar = mesh(new THREE.BoxGeometry(pw - 2 * railW + 0.01, barH, barD), k.m.frame, cx, 0, 0);
+      if (!below) {
+        const zs = [-len / 2 + 0.35, len / 2 - 0.2];
+        for (let i = 1; i < Math.ceil((zs[1] - zs[0]) / 2.2); i++) zs.push(zs[0] + ((zs[1] - zs[0]) * i) / Math.ceil((zs[1] - zs[0]) / 2.2));
+        [xa + railW / 2 + 0.005, xb - railW / 2 - 0.005].forEach((x) => {
+          mesh(new THREE.BoxGeometry(railW, railH, len - boxD - 0.04), k.m.frame, x, 0, zStart + (len - boxD - 0.04) / 2);
+          zs.forEach((z) => mesh(new THREE.BoxGeometry(0.06, stand, 0.06), k.m.frame, x, -railH / 2 - stand / 2, z));
+        });
+      }
+      return (ext) => {
+        const run = Math.max(0.02, (len - boxD - 0.04 - barD) * ext);
+        fabric.scale.set(1, run, 1);
+        fabric.position.z = zStart + run / 2;
+        bar.position.z = zStart + run + barD / 2;
+      };
+    });
     awningAnim = (a) => {
-      const ext = Math.max(0.02, a.extension == null ? 0.8 : a.extension);
-      const run = (len - 0.25) * ext;
-      fabric.scale.set(1, run, 1);
-      fabric.position.set(0, 0, -len / 2 + 0.2 + run / 2);
-      bar.position.set(0, 0, -len / 2 + 0.2 + run);
+      const ext = Math.max(0, a.extension == null ? 0.8 : a.extension);
+      moves.forEach((fn) => fn(ext));
     };
   }
   return awningAnim;
 }
 
+
+// The projection (m) of the left awning when two awnings have different extensions, else 0.
+const awningD2 = (o) => (o.form === 'double-diff' && o.d2 ? o.d2 * CM : 0);
 
 // Glass roof in its four configurations: wall-mounted, freestanding, double (two roofs sloping away from a
 // middle construction) and L-shape (a second wing along the side wall of an L-shaped house).
@@ -463,12 +476,18 @@ function glassRoof(k, withAwning) {
     place(() => glassRoofUnit(k, w, d, { wall: false, rear: true, awning: withAwning }), 0, 0);
     place(() => glassRoofUnit(k, wing, d, { wall: false, rear: true, awning: withAwning }), -w / 2 + d / 2, d / 2 + wing / 2, Math.PI / 2);
   } else if (withAwning && (o.form === 'double' || o.form === 'double-diff')) {
-    // two awnings side by side on the house wall (TERSUN flyer), each on its own roof; with different
-    // extensions the right one reaches d2 out from the same wall
+    // two awnings side by side on the house wall (TERSUN flyer). With the same extension they share one roof
+    // with a post in the middle; with different extensions each has its own roof: the right one reaches d
+    // out (the depth line runs beside it) and the left one d2.
     const half = w / 2;
-    const d2 = o.form === 'double-diff' && o.d2 ? o.d2 * CM : d;
-    place(() => glassRoofUnit(k, half, d, { wall: true, rear: false, awning: true }), -half / 2, 0);
-    place(() => glassRoofUnit(k, half, d2, { wall: true, rear: false, awning: true }), half / 2, -d / 2 + d2 / 2);
+    const d2 = awningD2(o) || d, dm = Math.max(d, d2);
+    if (Math.abs(d2 - d) < 0.01) {
+      place(() => glassRoofUnit(k, w, d, { wall: true, rear: false, awning: true, awnings: 2, nFront: 2 * Math.ceil(half / 3.5 - 1e-6) + 1 }), 0, 0);
+    } else {
+      const wallH = o.h * CM + Math.max(0.3, dm * 0.14);
+      place(() => glassRoofUnit(k, half, d2, { wall: true, wallH, rear: false, awning: true }), -half / 2, -dm / 2 + d2 / 2);
+      place(() => glassRoofUnit(k, half, d, { wall: true, wallH, rear: false, awning: true }), half / 2, -dm / 2 + d / 2);
+    }
   } else {
     const free = o.layout === 'free';
     place(() => glassRoofUnit(k, w, d, { wall: !free, rear: free, awning: withAwning }), 0, 0);
@@ -533,33 +552,45 @@ function guillotine(k) {
 }
 
 // Slide Luxury (TERSUN flyer): 2–5 panels slide to one side; 6 and 8 are split in the middle and open to both sides.
+// Profiles as in the flyer: top profile 3 cm high and 12.2 cm (3 tracks) or 19 cm (5 tracks) deep, threshold
+// 1.7 cm high and 10.3 or 17.1 cm deep, side profile 2.5 cm, glass rails 7 cm at the top and bottom of each panel,
+// connecting profiles 2.5 cm wide between the panels.
 function slide(k) {
   const o = k.o;
   const w = o.w * CM, h = o.h * CM;
   const n = THREE.MathUtils.clamp(Math.round(o.tracks || 4), 2, 8);
   const split = n >= 6;
-  const per = split ? n / 2 : n; // panels (and tracks) per side
+  const per = split ? n / 2 : n; // panels (and tracks used) per side
   enclosure(k, w, h);
-  const frame = 0.08, depth = 0.06 + per * 0.03;
-  k.box(w, frame, depth, 0, frame / 2, 0);
-  k.box(w, frame, depth, 0, h - frame / 2, 0);
-  k.box(0.04, h, depth, -w / 2 + 0.02, h / 2, 0);
-  k.box(0.04, h, depth, w / 2 - 0.02, h / 2, 0);
-  const pw = (w - 0.08) / n + 0.04;
+  const wide = per > 3; // the 5-track profiles
+  const topH = 0.03, botH = 0.017, depth = wide ? 0.19 : 0.122, sill = wide ? 0.171 : 0.103, jamb = 0.025;
+  const pitch = depth / (wide ? 5 : 3); // distance between two tracks
+  k.box(w, botH, sill, 0, botH / 2, 0);
+  k.box(w, topH, depth, 0, h - topH / 2, 0);
+  k.box(jamb, h, 0.05, -w / 2 + jamb / 2, h / 2, 0);
+  k.box(jamb, h, 0.05, w / 2 - jamb / 2, h / 2, 0);
+  const stile = 0.025, railH = 0.07, ph = h - topH - botH;
+  const pw = (w - 2 * jamb) / n + stile; // neighbours overlap by the connecting profile
   const panes = [];
   for (let i = 0; i < n; i++) {
     const g = new THREE.Group();
-    g.add(new THREE.Mesh(new THREE.BoxGeometry(pw - 0.03, h - 2 * frame, 0.012), k.m.glass));
-    const stile = new THREE.Mesh(new THREE.BoxGeometry(0.03, h - 2 * frame, 0.025), k.m.frame);
-    stile.position.x = pw / 2 - 0.015; stile.castShadow = true; g.add(stile);
-    const stile2 = stile.clone(); stile2.position.x = -pw / 2 + 0.015; g.add(stile2);
-    // handle on the panel that is pulled (the last one of each side)
+    const part = (bw, bh, bd, x, y, z, mat) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), mat || k.m.frame);
+      m.position.set(x, y, z || 0); if (!mat) m.castShadow = true;
+      g.add(m);
+    };
+    part(pw - 2 * stile + 0.004, ph - 2 * railH + 0.004, 0.01, 0, 0, 0, k.m.glass);
+    part(pw, railH, 0.023, 0, ph / 2 - railH / 2);
+    part(pw, railH, 0.023, 0, -ph / 2 + railH / 2);
+    part(stile, ph, 0.03, -pw / 2 + stile / 2, 0);
+    part(stile, ph, 0.03, pw / 2 - stile / 2, 0);
     const side = split && i >= per ? -1 : 1, j = split && i >= per ? n - 1 - i : i;
+    // the panel that is pulled (the last one of each side) carries the handle with the lock
     if (j === per - 1) {
-      const grip = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.22, 0.03), k.m.frame);
-      grip.position.set(side * (pw / 2 - 0.05), 0, 0.02); g.add(grip);
+      part(0.012, 0.2, 0.012, side * (pw / 2 - stile / 2), -ph / 2 + 1.0, 0.02);
+      part(0.012, 0.2, 0.012, side * (pw / 2 - stile / 2), -ph / 2 + 1.0, -0.02);
     }
-    g.position.set(0, h / 2, depth / 2 - 0.02 - j * 0.03);
+    g.position.set(0, botH + ph / 2, depth / 2 - pitch * (j + 0.5));
     g.userData = { side, j };
     k.group.add(g);
     panes.push(g);
@@ -569,8 +600,8 @@ function slide(k) {
     panes.forEach((g) => {
       const { side, j } = g.userData;
       // measured from the jamb the side stacks at: the left one (side 1) or, for the right half, the right one
-      const closed = 0.04 + pw / 2 + j * (pw - 0.04);
-      const stacked = 0.04 + pw / 2 + j * 0.05;
+      const closed = jamb + pw / 2 + j * (pw - stile);
+      const stacked = jamb + pw / 2 + j * 0.03;
       g.position.x = side * (-w / 2 + closed + (stacked - closed) * open);
     });
   };
@@ -1068,7 +1099,9 @@ export function createViewer(container, options) {
 
     roofy = type === 'bioclimatic' || type === 'glassroof' || type === 'awning';
     enclosed = type === 'guillotine' || type === 'slide' || type === 'zip';
-    const w = o.w * CM, d = enclosed ? TERRACE_DEPTH : (o.d || 60) * CM, h = o.h * CM;
+    // (two awnings with different extensions: the scene is as deep as the longer one, the depth line measures the right one)
+    const dOwn = (o.d || 60) * CM;
+    const w = o.w * CM, d = enclosed ? TERRACE_DEPTH : Math.max(dOwn, type === 'awning' ? awningD2(o) : 0), h = o.h * CM;
     dimsNow = { w, d, h };
     stage();
 
@@ -1081,8 +1114,8 @@ export function createViewer(container, options) {
     line(new THREE.Vector3(-w / 2 - off, 0, front), new THREE.Vector3(-w / 2 - off, h, front));
     labels.h.pos.set(-w / 2 - off, h / 2, front);
     if (roofy) {
-      line(new THREE.Vector3(w / 2 + off, y0, -d / 2), new THREE.Vector3(w / 2 + off, y0, d / 2));
-      labels.d.pos.set(w / 2 + off, y0, 0);
+      line(new THREE.Vector3(w / 2 + off, y0, -d / 2), new THREE.Vector3(w / 2 + off, y0, -d / 2 + dOwn));
+      labels.d.pos.set(w / 2 + off, y0, -d / 2 + dOwn / 2);
     }
     setLabelText(o.dims);
     labels.d.on = roofy && !!labels.d.el.textContent;

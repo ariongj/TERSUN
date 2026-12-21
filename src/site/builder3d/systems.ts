@@ -53,7 +53,13 @@ export const FABRIC_COLORS: Choice[] = [
   { id: 'stone', hex: '#8a8783', label: T('Steingrau', 'Gri guri', 'Stone grey') },
   { id: 'sand', hex: '#cbbfa8', label: T('Sand', 'Rërë', 'Sand') },
   { id: 'pearl', hex: '#e9e6df', label: T('Perlweiß', 'E bardhë perle', 'Pearl white') },
+  // the Sattler fabrics of the TERSUN awning flyer (added at the end: a shared link stores the colour's position)
+  { id: 'red', hex: '#b3141f', label: T('Rot', 'E kuqe', 'Red') },
+  { id: 'yellow', hex: '#f0b51a', label: T('Gelb', 'E verdhë', 'Yellow') },
 ];
+
+/** The projection the second awning starts with when the two have different projections (cm). */
+export const AWNING_D2 = 450;
 
 const led: Field = { key: 'led', kind: 'toggle', label: T('LED-Beleuchtung', 'Ndriçim LED', 'LED lighting') };
 
@@ -147,11 +153,12 @@ export const SYSTEMS: SystemDef[] = [
     fabric: true,
     fields: [
       { key: 'form', kind: 'choice', label: T('Montageform', 'Forma e montimit', 'Mounting form'), choices: [
-        { id: 'single', label: T('Einzeln montiert', 'E montuar veçmas', 'Installed separately') },
+        { id: 'single', label: T('Separat montiert', 'E montuar veçmas', 'Installed separately') },
         { id: 'double', label: T('Doppelt montiert', 'E montuar dyshe', 'Double installation') },
-        { id: 'double-diff', label: T('Doppelt, unterschiedliche Ausladung', 'Dyshe me shtrirje të ndryshme', 'Double, different extensions') },
+        { id: 'double-diff', label: T('Doppelt, unterschiedliche Ausladung', 'Dyshe me shtrirje të ndryshme', 'Double with different extensions') },
       ] },
-      { key: 'd2', kind: 'range', label: T('Ausladung rechts', 'Shtrirja djathtas', 'Right projection'), range: [100, 500, 250], step: 50, when: (v) => v.form === 'double-diff' },
+      // the size sliders are the right awning; this one is the left awning (longer by default, as in the flyer)
+      { key: 'd2', kind: 'range', label: T('Ausladung links', 'Shtrirja majtas', 'Left projection'), range: [100, 500, AWNING_D2], step: 50, when: (v) => v.form === 'double-diff' },
       led,
     ],
   },
