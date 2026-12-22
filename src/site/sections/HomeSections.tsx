@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
+import { useMemo, useRef, useState, type ComponentType } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import {
@@ -12,6 +12,7 @@ import { InstagramIcon } from '@/components/brand/Social';
 import { SectionHeading } from '@/site/components/SectionHeading';
 import { ProductCard } from '@/site/components/ProductCard';
 import { MeasureForm } from '@/site/components/MeasureForm';
+import { BuilderStory } from '@/site/sections/BuilderStory';
 import { defineDict, useDict, useL, useLang } from '@/i18n';
 import { site } from '@/i18n/site';
 import { common } from '@/i18n/common';
@@ -20,7 +21,6 @@ import { useActiveProducts, useCategories, useSettings } from '@/store/hooks';
 import { isOnSale } from '@/lib/pricing';
 import { date } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { afterHero } from '@/lib/heroReady';
 import { usePublishedPosts } from '@/site/components/content/posts';
 
 type DataOf<T extends HomeSection['type']> = Extract<HomeSection, { type: T }>['data'];
@@ -270,45 +270,9 @@ export function FeaturedSection({ data }: { data: DataOf<'featured'> }) {
 }
 
 /* ------------------------------------------------------------------ */
-const loadLivePreview = () => import('@/site/builder3d/LivePreview');
-const LivePreview = lazy(loadLivePreview);
-const LIVE_POSTER = '/images/misc/builder-live.webp';
-
-/** Mount children only once the element nears the viewport (keeps three.js out of the first load). */
-function useNearViewport<T extends Element>() {
-  const ref = useRef<T>(null);
-  const [near, setNear] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || near) return;
-    const io = new IntersectionObserver((e) => e[0].isIntersecting && setNear(true), { rootMargin: '100% 0px' });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [near]);
-  return [ref, near] as const;
-}
-
-/**
- * Promo without a deadline: copy on the left, a big visual on the right. When it links to the 3D builder the
- * visual is the builder itself — live, turning, draggable — otherwise the section image.
- */
+/** Promo without a deadline: copy on the left, the section image on the right. */
 function FeatureBand({ data }: { data: DataOf<'promo'> }) {
   const l = useL();
-  const live = data.cta.href === '/3d';
-  const [stageRef, near] = useNearViewport<HTMLDivElement>();
-  // fetch the 3D code while the page is idle, long before the band scrolls into view — but only once the
-  // opening photo is on screen, so that on a slow connection it does not hold that photo up
-  useEffect(() => {
-    if (!live) return;
-    let idle = 0;
-    const cancel = afterHero(() => {
-      idle = window.requestIdleCallback ? window.requestIdleCallback(() => void loadLivePreview(), { timeout: 3000 }) : window.setTimeout(() => void loadLivePreview(), 1500);
-    });
-    return () => {
-      cancel();
-      if (idle) (window.cancelIdleCallback ? window.cancelIdleCallback(idle) : window.clearTimeout(idle));
-    };
-  }, [live]);
   return (
     <section className="pb-24 sm:pb-32">
       <div className="container-x">
@@ -327,21 +291,10 @@ function FeatureBand({ data }: { data: DataOf<'promo'> }) {
                 {l(data.cta.label)} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </Link>
             </div>
-            <div ref={stageRef} className="relative order-1 aspect-[4/3] overflow-hidden rounded-[28px] bg-[#141312] shadow-[0_40px_90px_-40px_rgba(20,19,18,0.65)] lg:order-2 lg:aspect-[16/10]">
-              {live ? (
-                <>
-                  <Img src={LIVE_POSTER} alt="" className="absolute inset-0 h-full w-full object-cover" />
-                  {near && (
-                    <Suspense fallback={null}>
-                      <LivePreview fallback={LIVE_POSTER} />
-                    </Suspense>
-                  )}
-                </>
-              ) : (
-                <Link to={data.cta.href} className="group absolute inset-0">
-                  <Img src={data.image} alt="" className="absolute inset-0 h-full w-full object-cover transition-transform duration-[2000ms] ease-out group-hover:scale-[1.04]" />
-                </Link>
-              )}
+            <div className="relative order-1 aspect-[4/3] overflow-hidden rounded-[28px] bg-[#141312] shadow-[0_40px_90px_-40px_rgba(20,19,18,0.65)] lg:order-2 lg:aspect-[16/10]">
+              <Link to={data.cta.href} className="group absolute inset-0">
+                <Img src={data.image} alt="" className="absolute inset-0 h-full w-full object-cover transition-transform duration-[2000ms] ease-out group-hover:scale-[1.04]" />
+              </Link>
             </div>
           </div>
         </Reveal>
@@ -351,7 +304,8 @@ function FeatureBand({ data }: { data: DataOf<'promo'> }) {
 }
 
 export function PromoSection({ data }: { data: DataOf<'promo'> }) {
-  if (!data.endsAt) return <FeatureBand data={data} />;
+  // the band that opens the 3D builder shows the product itself, taken apart as the page scrolls
+  if (!data.endsAt) return data.cta.href === '/3d' ? <BuilderStory data={data} /> : <FeatureBand data={data} />;
   return <TimedPromo data={data} />;
 }
 

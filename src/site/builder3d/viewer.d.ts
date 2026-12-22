@@ -36,6 +36,12 @@ export interface ViewerOptions {
   dims?: { w?: string | null; d?: string | null; h?: string | null };
 }
 
+export interface Callout {
+  part: string;
+  title: string;
+  text?: string;
+}
+
 export interface Viewer {
   update(type: SystemType, o: ViewerOptions): void;
   setMode(mode: ViewerMode): void;
@@ -50,10 +56,19 @@ export interface Viewer {
   setFurniture(kind: 'lounge' | 'dining' | 'none'): void;
   setAutoRotate(on: boolean): void;
   resetView(): void;
+  /** Exploded view, 0 (assembled) to 1 (every part apart); `seconds` is the time for the whole way. */
+  setExplode(amount: number, seconds?: number): void;
+  /** Points at one part (its profiles glow, only its callout shows); null: all parts. */
+  setFocus(part: string | null): void;
+  /** The names shown beside the parts of the exploded view, and the space (px) to keep free at the edges. */
+  setCallouts(list: Callout[], inset?: { t?: number; r?: number; b?: number; l?: number }): void;
   /** False until the first frame has been drawn (shaders compile in the background first). */
   isReady(): boolean;
-  /** PNG data URL of the current picture at full resolution, with the dimension texts when they are shown. */
-  snapshot(): string;
+  /**
+   * PNG data URL of the current picture at full resolution, with the dimension texts and callouts when they are shown.
+   * `assembled`: the finished product, also while the exploded view is on.
+   */
+  snapshot(assembled?: boolean): string;
   dispose(): void;
 }
 
@@ -65,7 +80,9 @@ export interface CreateViewerOptions {
   /** called once, when the first frame is on the canvas */
   onReady?: () => void;
   /** >1 frames the system closer */
-  zoom?: number;
+  zoom?: number | ((aspect: number) => number);
+  /** moves the picture's centre, as fractions of its size [right, down] (text lies over the other side) */
+  shift?: (aspect: number) => [number, number];
   /**
    * Embedded in a scrolling page (the homepage band): no zoom or pan, so the wheel scrolls the page; on touch
    * screens a vertical swipe scrolls the page and a horizontal drag turns the model; no opening glide, the

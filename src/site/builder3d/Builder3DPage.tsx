@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
-import { Camera, Check, CloudRain, Link2, Loader2, Maximize, Minimize, Moon, Move3d, Ruler, Sun, SunMedium, Lamp, ArrowLeft, ArrowRight, ChevronDown, RotateCcw } from 'lucide-react';
+import { Boxes, Camera, Check, CloudRain, Link2, Loader2, Maximize, Minimize, Moon, Move3d, Ruler, Sun, SunMedium, Lamp, Ungroup, ArrowLeft, ArrowRight, ChevronDown, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { Drawer } from '@/components/ui/Overlay';
@@ -14,6 +14,7 @@ import { href } from '@/lib/paths';
 import { usePageTitle } from '@/site/layout/SiteLayout';
 import { createViewer, softwareWebgl, webglAvailable, type Viewer, type ViewerMode, type ViewerOptions, type ViewerView } from './viewer';
 import { AWNING_D2, FABRIC_COLORS, FRAME_COLORS, SYSTEMS, dimsOf, fieldShown, fitSize, guillotinePanels, productFor, systemById, systemForProduct, type SystemDef } from './systems';
+import { partsOf } from './parts';
 import { areaOf, lWing, priceOf } from './pricing';
 import { encodeState, startState, variantState, type State } from './state';
 import { resolveFormula } from '@/lib/priceFormula';
@@ -43,6 +44,8 @@ const D = defineDict({
     panels: 'Glasflügel',
     panelsNote: 'Bei dieser Höhe: {n} Glasflügel',
     rotate: 'Drehen',
+    explode: 'Explosionsansicht',
+    assemble: 'Zusammenbauen',
     snapshot: 'Bild speichern',
     estimate: 'Richtpreis ab',
     estimateHint: 'inkl. Montage · finales Angebot nach Vor-Ort-Termin',
@@ -96,6 +99,8 @@ const D = defineDict({
     panels: 'Xhama',
     panelsNote: 'Në këtë lartësi: {n} xhama',
     rotate: 'Rrotullo',
+    explode: 'Shiko pjesët',
+    assemble: 'Bashko pjesët',
     snapshot: 'Ruaj foton',
     estimate: 'Çmim orientues nga',
     estimateHint: 'me montim · oferta finale pas takimit në vend',
@@ -149,6 +154,8 @@ const D = defineDict({
     panels: 'Glass panels',
     panelsNote: 'At this height: {n} glass panels',
     rotate: 'Rotate',
+    explode: 'Exploded view',
+    assemble: 'Assemble',
     snapshot: 'Save image',
     estimate: 'Guide price from',
     estimateHint: 'incl. installation · final quote after survey',
@@ -278,6 +285,8 @@ export default function Builder3DPage({ sales }: { sales?: SalesMode }) {
   const [showDims, setShowDims] = useState(true);
   // (without a graphics chip the model stands still until the visitor turns it)
   const [rotate, setRotate] = useState(() => !softwareWebgl());
+  // exploded view: every part moves away from its place and says what it is
+  const [apart, setApart] = useState(false);
   const [quoteOpen, setQuoteOpen] = useState(false);
   const [calcOpen, setCalcOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -359,6 +368,13 @@ export default function Builder3DPage({ sales }: { sales?: SalesMode }) {
     v.update(type, o);
   }, [system, state]);
 
+  const viewType = viewerParams(system, state).type;
+  useEffect(() => viewerRef.current?.setExplode(apart ? 1 : 0, apart ? 2.2 : 1.1), [apart]);
+  useEffect(() => {
+    const list = partsOf(viewType, state).map((p) => ({ part: p.part, title: l(p.title), text: l(p.text) }));
+    // clear of the title and tools above and of the corner tools below
+    viewerRef.current?.setCallouts(list, fit.short ? { t: 56, b: 58, l: 10, r: 10 } : fit.narrow ? { t: 96, b: 62, l: 8, r: 8 } : { t: 190, b: 90, l: 28, r: 28 });
+  }, [viewType, state, l, fit.short, fit.narrow]);
   useEffect(() => viewerRef.current?.setMode(mode), [mode]);
   useEffect(() => viewerRef.current?.setTime(hours), [hours]);
   useEffect(() => viewerRef.current?.setRain(rain), [rain]);
@@ -437,7 +453,7 @@ export default function Builder3DPage({ sales }: { sales?: SalesMode }) {
       return;
     }
     setSaving(true);
-    const shot = viewerRef.current?.snapshot();
+    const shot = viewerRef.current?.snapshot(true); // always the finished product, also while its parts are apart
     const image = shot ? await thumbnail(shot) : undefined;
     // the picture is taken: the view rests, so the offer screen that opens next has the processor to itself
     setRotate(false);
@@ -485,6 +501,7 @@ export default function Builder3DPage({ sales }: { sales?: SalesMode }) {
   const pickView = (v: ViewerView) => {
     setView(v);
     setRotate(false);
+    if (v === 'inside') setApart(false); // nothing to stand in while the roof is in pieces
     viewerRef.current?.setView(v);
   };
 
@@ -532,6 +549,11 @@ export default function Builder3DPage({ sales }: { sales?: SalesMode }) {
     } catch {
       /* share sheet dismissed or clipboard blocked */
     }
+  };
+
+  const toggleApart = () => {
+    if (!apart && view === 'inside') pickView('corner');
+    setApart((x) => !x);
   };
 
   const snapshot = () => {
@@ -857,8 +879,25 @@ export default function Builder3DPage({ sales }: { sales?: SalesMode }) {
             ))}
           </div>
 
+          {/* exploded view */}
+          {gl && (
+            <button
+              onClick={toggleApart}
+              aria-pressed={apart}
+              title={t(apart ? 'assemble' : 'explode')}
+              className={cn(
+                'absolute inline-flex items-center rounded-full font-semibold shadow-[0_12px_30px_-10px_rgb(0_0_0/0.7)] transition',
+                compact ? 'bottom-3 left-2 h-11 gap-1.5 px-3 text-[11.5px]' : 'bottom-6 left-1/2 h-12 -translate-x-1/2 gap-2 px-6 text-[14px]',
+                apart ? 'bg-white text-ink' : 'bg-brand-300 text-ink hover:bg-white',
+              )}
+            >
+              {apart ? <Boxes className="h-4 w-4" /> : <Ungroup className="h-4 w-4" />}
+              {t(apart ? 'assemble' : 'explode')}
+            </button>
+          )}
+
           {/* narrow and short screens: the tools in the corner, the views in the Scene tab */}
-          {compact && <div className="absolute bottom-3 right-3">{toolsRow}</div>}
+          {compact && <div className="absolute bottom-3 right-2">{toolsRow}</div>}
         </div>
 
 

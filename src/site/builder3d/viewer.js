@@ -151,6 +151,20 @@ class Kit {
   }
 }
 
+// Exploded view: marks an object of a kit as a part that moves away. `part` names it (callouts, see parts.ts), `off`
+// is where it ends up relative to its place (metres, in its parent's directions) and `win` the stretch of the whole
+// movement it takes (0–1), so the parts leave one after the other: cover, carrying frame, light, posts.
+// `label` puts the callout on this very piece; without it the last one of its name is taken.
+const WIN = { cover: [0, 0.42], frame: [0.4, 0.6], light: [0.58, 0.78], posts: [0.76, 1] };
+function part(obj, name, off, win, label) {
+  obj.userData.x = { part: name, off, win, label: !!label };
+  return obj;
+}
+/** Piece i of n leaves a little after the one before it. */
+const stagger = ([a, b], i, n) => { const span = (b - a) * 0.62, at = n > 1 ? ((b - a - span) * i) / (n - 1) : 0; return [a + at, a + at + span]; };
+// quick start, a touch too far, then settled; backwards the parts snap into place
+const burst = (x) => { const c = 1.15, y = x - 1; return x <= 0 ? 0 : x >= 1 ? 1 : 1 + (c + 1) * y * y * y + c * y * y; };
+
 // Louvre blade: a flat aluminium profile with an up-turned lip on one edge and a drip edge on the other,
 // so closed blades interlock like the real gutter profile. Extruded along x.
 function louvreGeometry(len, width, thick) {
@@ -181,15 +195,17 @@ function bioclimatic(k) {
   if (!wallMounted) posts.push([x0 + post / 2, z0 + post / 2], [x1 - post / 2, z0 + post / 2]);
   if (splitX) { posts.push([0, z1 - post / 2]); if (!wallMounted) posts.push([0, z0 + post / 2]); }
   if (splitZ) posts.push([x0 + post / 2, 0], [x1 - post / 2, 0]);
-  posts.forEach(([x, z]) => k.box(post, top, post, x, top / 2, z));
+  const out = (v, by) => (Math.abs(v) < 0.01 ? 0 : v < 0 ? -by : by);
+  posts.forEach(([x, z], i) => part(k.box(post, top, post, x, top / 2, z), 'posts', [out(x, 0.42), 0, out(z, 0.42)], WIN.posts, i === 1));
 
   // perimeter beams
-  k.box(w, beam, post, 0, top + beam / 2, z1 - post / 2);
-  k.box(w, beam, post, 0, top + beam / 2, z0 + post / 2);
-  k.box(post, beam, d, x0 + post / 2, top + beam / 2, 0);
-  k.box(post, beam, d, x1 - post / 2, top + beam / 2, 0);
-  if (splitX) k.box(post, beam, d - 2 * post, 0, top + beam / 2, 0);
-  if (splitZ) k.box(w - 2 * post, beam, post, 0, top + beam / 2, 0);
+  const lift = 0.72;
+  part(k.box(w, beam, post, 0, top + beam / 2, z1 - post / 2), 'beams', [0, lift, 0.3], WIN.frame);
+  part(k.box(w, beam, post, 0, top + beam / 2, z0 + post / 2), 'beams', [0, lift, wallMounted ? 0 : -0.3], WIN.frame);
+  part(k.box(post, beam, d, x0 + post / 2, top + beam / 2, 0), 'beams', [-0.3, lift, 0], WIN.frame);
+  part(k.box(post, beam, d, x1 - post / 2, top + beam / 2, 0), 'beams', [0.3, lift, 0], WIN.frame, true);
+  if (splitX) part(k.box(post, beam, d - 2 * post, 0, top + beam / 2, 0), 'beams', [0, lift, 0], WIN.frame);
+  if (splitZ) part(k.box(w - 2 * post, beam, post, 0, top + beam / 2, 0), 'beams', [0, lift, 0], WIN.frame);
 
   // louvres, one row per module so the middle beams stay visible
   const louvres = [];
@@ -207,6 +223,7 @@ function bioclimatic(k) {
       // where the blade ends up when the louvres are pulled back: stacked upright at the motor (back of the field)
       m.userData.z = m.position.z;
       m.userData.stack = za + 0.05 + i * 0.034;
+      part(m, 'louvres', [0, 1.5, m.position.z * 0.24], stagger(WIN.cover, n - 1 - i, n), i === n >> 1);
       k.group.add(m);
       louvres.push(m);
     }
@@ -215,10 +232,12 @@ function bioclimatic(k) {
   // LED: perimeter lines under the beams and vertical lines on the posts
   if (o.led) {
     const ly = top - 0.006;
-    k.led(w - 2 * post, 0.016, 0.03, 0, ly, z1 - post - 0.02);
-    k.led(w - 2 * post, 0.016, 0.03, 0, ly, z0 + post + 0.02);
-    k.led(0.03, 0.016, d - 2 * post, x0 + post + 0.02, ly, 0);
-    k.led(0.03, 0.016, d - 2 * post, x1 - post - 0.02, ly, 0);
+    [
+      k.led(w - 2 * post, 0.016, 0.03, 0, ly, z1 - post - 0.02),
+      k.led(w - 2 * post, 0.016, 0.03, 0, ly, z0 + post + 0.02),
+      k.led(0.03, 0.016, d - 2 * post, x0 + post + 0.02, ly, 0),
+      k.led(0.03, 0.016, d - 2 * post, x1 - post - 0.02, ly, 0)
+    ].forEach((m, i) => part(m, 'led', [0, 0.3, 0], WIN.light, i === 0));
     posts.forEach(([x, z]) => {
       const sx = x < 0 ? 1 : -1, sz = z < 0 ? 1 : -1;
       k.led(0.018, top - 0.2, 0.018, x + sx * (post / 2 + 0.006), (top - 0.2) / 2 + 0.1, z + sz * (post / 2 - 0.03));
@@ -233,7 +252,11 @@ function bioclimatic(k) {
   const sides = [{ axis: 'x', pos: x1 - post / 2, from: z0 + post, to: z1 - post }];
   if (!wallMounted) sides.push({ axis: 'z', pos: z0 + post / 2, from: x0 + post, to: x1 - post });
   const closures = [];
-  sides.forEach((s) => closures.push(sideClosure(k, o.side, s, top)));
+  sides.forEach((s) => {
+    const from = k.group.children.length;
+    closures.push(sideClosure(k, o.side, s, top));
+    k.group.children.slice(from).forEach((m) => part(m, 'side', s.axis === 'x' ? [1.15, 0, 0] : [0, 0, -1.15], WIN.light, s.axis === 'x'));
+  });
 
   // angle 0–90°: the blades turn; 90–180: turned upright, they slide back and gather at the motor
   k.anim = (a) => {
@@ -354,11 +377,12 @@ function glassRoofUnit(k, w, d, opt) {
   // one field per 3.5 m of width: 2 posts up to 3.5 m, 3 up to 7 m, 4 up to 10.5 m
   const nFront = opt.nFront || Math.ceil(w / 3.5 - 1e-6) + 1;
   const fx = Array.from({ length: nFront }, (_, i) => x0 + post / 2 + (i * (w - post)) / (nFront - 1));
-  fx.forEach((x) => k.box(post, h - gutter, post, x, (h - gutter) / 2, z1 - post / 2));
-  k.box(w, gutter, 0.16, 0, h - gutter / 2, z1 - 0.08);
-  if (opt.rear) fx.forEach((x) => k.box(post, hr - 0.1, post, x, (hr - 0.1) / 2, z0 + post / 2));
+  const side = (x) => (Math.abs(x) < w / 4 ? 0 : x < 0 ? -0.25 : 0.25);
+  fx.forEach((x) => part(k.box(post, h - gutter, post, x, (h - gutter) / 2, z1 - post / 2), 'posts', [side(x), 0, 0.3], WIN.posts, x === fx[fx.length - 1]));
+  part(k.box(w, gutter, 0.16, 0, h - gutter / 2, z1 - 0.08), 'gutter', [0, 0.3, 0.55], WIN.frame, true);
+  if (opt.rear) fx.forEach((x) => part(k.box(post, hr - 0.1, post, x, (hr - 0.1) / 2, z0 + post / 2), 'posts', [side(x), 0, -0.3], WIN.posts));
   // wall profile / rear beam
-  k.box(w, 0.14, 0.12, 0, hr - 0.03, z0 + 0.06);
+  part(k.box(w, 0.14, 0.12, 0, hr - 0.03, z0 + 0.06), 'rafters', [0, 0.35, 0], WIN.frame);
 
   // rafters and glass
   const bays = Math.max(2, Math.round(w / 1.1));
@@ -368,16 +392,19 @@ function glassRoofUnit(k, w, d, opt) {
   roof.position.set(0, (h + hr) / 2, 0);
   roof.rotation.x = slope;
   k.group.add(roof);
+  part(roof, 'rafters', [0, 0.75, 0], WIN.frame); // glass, spots and awning sit on it and move on from there
   for (let r = 0; r <= bays; r++) {
     const x = THREE.MathUtils.clamp(x0 + r * bw, x0 + 0.04, x1 - 0.04);
     const rafter = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.12, len), k.m.frame);
     rafter.position.set(x, 0, 0); rafter.castShadow = true; rafter.receiveShadow = true;
     roof.add(rafter);
+    if (r === bays - 1) part(rafter, 'rafters', [0, 0, 0], WIN.frame, true);
     if (led && r > 0 && r < bays) {
       for (let q = 1; q <= 3; q++) {
         const spot = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.01, 16), k.m.led);
         spot.position.set(x, -0.065, -len / 2 + (len * q) / 4);
         roof.add(spot);
+        part(spot, 'led', [0, -0.3, 0], WIN.light, r === 1 && q === 3);
       }
     }
   }
@@ -387,14 +414,15 @@ function glassRoofUnit(k, w, d, opt) {
     pane.position.set(x0 + bw * (i + 0.5), 0.07, 0);
     pane.receiveShadow = true;
     roof.add(pane);
+    part(pane, 'glass', [0, 0.62, 0], stagger(withAwning ? [0.14, 0.42] : WIN.cover, i, bays), i === bays >> 1);
   }
   if (led) {
     for (let i = 0; i < Math.max(1, Math.round(w / 3)); i++) {
       k.ledLight(x0 + (w * (i + 0.5)) / Math.max(1, Math.round(w / 3)), h - 0.35, 0, 6);
     }
     // light lines under the front gutter and along the rear profile
-    k.led(w - 0.24, 0.014, 0.04, 0, h - gutter - 0.008, z1 - 0.1);
-    k.led(w - 0.24, 0.014, 0.04, 0, hr - 0.105, z0 + 0.1);
+    part(k.led(w - 0.24, 0.014, 0.04, 0, h - gutter - 0.008, z1 - 0.1), 'led', [0, 0.08, 0.4], WIN.light);
+    part(k.led(w - 0.24, 0.014, 0.04, 0, hr - 0.105, z0 + 0.1), 'led', [0, 0.1, 0], WIN.light);
     fx.forEach((x) => k.led(0.014, h - gutter - 0.3, 0.03, x, (h - gutter) / 2, z1 - post - 0.002));
   }
 
@@ -408,6 +436,7 @@ function glassRoofUnit(k, w, d, opt) {
     const awn = new THREE.Group();
     awn.position.y = below ? -0.2 : 0.06 + stand + railH / 2; // the rafters' top edge lies 6 cm above the roof's centre line
     roof.add(awn);
+    part(awn, 'rails', [0, below ? -0.45 : 1.15, 0], [0, 0.3]);
     const mesh = (geo, mat, x, y, z) => {
       const m = new THREE.Mesh(geo, mat);
       m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
@@ -423,11 +452,15 @@ function glassRoofUnit(k, w, d, opt) {
       const fabric = mesh(new THREE.PlaneGeometry(pw - 2 * railW, 1), fabricMat, cx, 0.015, 0);
       fabric.rotation.x = -Math.PI / 2;
       const bar = mesh(new THREE.BoxGeometry(pw - 2 * railW + 0.01, barH, barD), k.m.frame, cx, 0, 0);
+      const up = below ? -0.3 : 0.4;
+      part(box, 'motor', [0, up, -0.2], [0.1, 0.36], true);
+      part(fabric, 'fabric', [0, up, 0], [0.1, 0.36], true);
+      part(bar, 'front', [0, up, 0.3], [0.1, 0.36], true);
       if (!below) {
         const zs = [-len / 2 + 0.35, len / 2 - 0.2];
         for (let i = 1; i < Math.ceil((zs[1] - zs[0]) / 2.2); i++) zs.push(zs[0] + ((zs[1] - zs[0]) * i) / Math.ceil((zs[1] - zs[0]) / 2.2));
         [xa + railW / 2 + 0.005, xb - railW / 2 - 0.005].forEach((x) => {
-          mesh(new THREE.BoxGeometry(railW, railH, len - boxD - 0.04), k.m.frame, x, 0, zStart + (len - boxD - 0.04) / 2);
+          part(mesh(new THREE.BoxGeometry(railW, railH, len - boxD - 0.04), k.m.frame, x, 0, zStart + (len - boxD - 0.04) / 2), 'rails', [0, 0, 0], [0, 0.3], true);
           zs.forEach((z) => mesh(new THREE.BoxGeometry(0.06, stand, 0.06), k.m.frame, x, -railH / 2 - stand / 2, z));
         });
       }
@@ -505,6 +538,7 @@ function enclosure(k, w, h) {
   glassRoofUnit(k, w + 0.24, D, { wall: true, rear: false, nFront: 2, h: h + 0.2, led: true, glass: 'clear' });
   k.group = root;
   g.position.z = -D / 2 + 0.12;
+  g.traverse((m) => { delete m.userData.x; }); // the surroundings stay where they are
   root.add(g);
   const slab = new THREE.Mesh(new THREE.BoxGeometry(w + 1.2, 0.05, D + 0.5), k.m.stone);
   slab.position.set(0, 0.025, -D / 2 + 0.25); slab.receiveShadow = true;
@@ -516,10 +550,10 @@ function guillotine(k) {
   const w = o.w * CM, h = o.h * CM;
   enclosure(k, w, h);
   const side = 0.1, topH = 0.16, bot = 0.1, depth = 0.14;
-  k.box(side, h, depth, -w / 2 + side / 2, h / 2, 0);
-  k.box(side, h, depth, w / 2 - side / 2, h / 2, 0);
-  k.box(w, topH, depth + 0.04, 0, h - topH / 2, 0);
-  k.box(w, bot, depth, 0, bot / 2, 0);
+  part(k.box(side, h, depth, -w / 2 + side / 2, h / 2, 0), 'sides', [-0.45, 0, 1.2], WIN.frame);
+  part(k.box(side, h, depth, w / 2 - side / 2, h / 2, 0), 'sides', [0.45, 0, 1.2], WIN.frame, true);
+  part(k.box(w, topH, depth + 0.04, 0, h - topH / 2, 0), 'motor', [0, 0.17, 1.2], WIN.light, true);
+  part(k.box(w, bot, depth, 0, bot / 2, 0), 'sill', [0, 0, 1.2], WIN.posts, true);
   // the height decides the panels (TERSUN brochure): 2 up to 2 m, 3 up to 3.2 m, the special system with 4 above.
   // The bottom panel is fixed, and with 4 the top one too; the others slide down in front of the bottom one.
   const n = o.h <= 200 ? 2 : o.h <= 320 ? 3 : 4;
@@ -529,7 +563,7 @@ function guillotine(k) {
     const g = new THREE.Group();
     if (insulated) {
       // insulated glass: two sheets with a spacer between them
-      [-0.009, 0.009].forEach((z) => { const sheet = new THREE.Mesh(new THREE.BoxGeometry(w - 2 * side, ph - 0.03, 0.006), k.m.glass); sheet.position.z = z; g.add(sheet); });
+      [-0.009, 0.009].forEach((z) => { const sheet = new THREE.Mesh(new THREE.BoxGeometry(w - 2 * side, ph - 0.03, 0.006), k.m.glass); sheet.position.z = z; g.add(sheet); part(sheet, 'panes', [0, 0, z * 9], WIN.cover); });
     } else g.add(new THREE.Mesh(new THREE.BoxGeometry(w - 2 * side, ph - 0.02, 0.012), k.m.glass));
     const rail = new THREE.Mesh(new THREE.BoxGeometry(w - 2 * side, 0.04, insulated ? 0.036 : 0.03), k.m.frame);
     rail.position.y = ph / 2 - 0.02; rail.castShadow = true; g.add(rail);
@@ -537,6 +571,7 @@ function guillotine(k) {
     g.userData.fixed = i === 0 || (n === 4 && i === n - 1);
     g.position.y = bot + i * ph + ph / 2;
     k.group.add(g);
+    part(g, 'panes', [0, 0.05, 1.2 + 0.5 * (n - 1 - i)], stagger(WIN.cover, i, n), i === n - 1);
     return g;
   });
   const moving = panes.filter((g) => !g.userData.fixed);
@@ -565,34 +600,36 @@ function slide(k) {
   const wide = per > 3; // the 5-track profiles
   const topH = 0.03, botH = 0.017, depth = wide ? 0.19 : 0.122, sill = wide ? 0.171 : 0.103, jamb = 0.025;
   const pitch = depth / (wide ? 5 : 3); // distance between two tracks
-  k.box(w, botH, sill, 0, botH / 2, 0);
-  k.box(w, topH, depth, 0, h - topH / 2, 0);
-  k.box(jamb, h, 0.05, -w / 2 + jamb / 2, h / 2, 0);
-  k.box(jamb, h, 0.05, w / 2 - jamb / 2, h / 2, 0);
+  part(k.box(w, botH, sill, 0, botH / 2, 0), 'sill', [0, 0, 1.0], WIN.posts, true);
+  part(k.box(w, topH, depth, 0, h - topH / 2, 0), 'top', [0, 0.17, 1.0], WIN.light, true);
+  part(k.box(jamb, h, 0.05, -w / 2 + jamb / 2, h / 2, 0), 'sides', [-0.45, 0, 1.0], WIN.frame);
+  part(k.box(jamb, h, 0.05, w / 2 - jamb / 2, h / 2, 0), 'sides', [0.45, 0, 1.0], WIN.frame, true);
   const stile = 0.025, railH = 0.07, ph = h - topH - botH;
   const pw = (w - 2 * jamb) / n + stile; // neighbours overlap by the connecting profile
   const panes = [];
   for (let i = 0; i < n; i++) {
     const g = new THREE.Group();
-    const part = (bw, bh, bd, x, y, z, mat) => {
+    const piece = (bw, bh, bd, x, y, z, mat) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), mat || k.m.frame);
       m.position.set(x, y, z || 0); if (!mat) m.castShadow = true;
       g.add(m);
+      return m;
     };
-    part(pw - 2 * stile + 0.004, ph - 2 * railH + 0.004, 0.01, 0, 0, 0, k.m.glass);
-    part(pw, railH, 0.023, 0, ph / 2 - railH / 2);
-    part(pw, railH, 0.023, 0, -ph / 2 + railH / 2);
-    part(stile, ph, 0.03, -pw / 2 + stile / 2, 0);
-    part(stile, ph, 0.03, pw / 2 - stile / 2, 0);
+    piece(pw - 2 * stile + 0.004, ph - 2 * railH + 0.004, 0.01, 0, 0, 0, k.m.glass);
+    piece(pw, railH, 0.023, 0, ph / 2 - railH / 2);
+    piece(pw, railH, 0.023, 0, -ph / 2 + railH / 2);
+    piece(stile, ph, 0.03, -pw / 2 + stile / 2, 0);
+    piece(stile, ph, 0.03, pw / 2 - stile / 2, 0);
     const side = split && i >= per ? -1 : 1, j = split && i >= per ? n - 1 - i : i;
     // the panel that is pulled (the last one of each side) carries the handle with the lock
     if (j === per - 1) {
-      part(0.012, 0.2, 0.012, side * (pw / 2 - stile / 2), -ph / 2 + 1.0, 0.02);
-      part(0.012, 0.2, 0.012, side * (pw / 2 - stile / 2), -ph / 2 + 1.0, -0.02);
+      part(piece(0.012, 0.2, 0.012, side * (pw / 2 - stile / 2), -ph / 2 + 1.0, 0.02), 'handle', [0, 0, 0.12], WIN.posts, true);
+      piece(0.012, 0.2, 0.012, side * (pw / 2 - stile / 2), -ph / 2 + 1.0, -0.02);
     }
     g.position.set(0, botH + ph / 2, depth / 2 - pitch * (j + 0.5));
     g.userData = { side, j };
     k.group.add(g);
+    part(g, 'panes', [0, 0.04, 1.0 + 0.34 * (per - 1 - j)], stagger(WIN.cover, j, per), i === 0);
     panes.push(g);
   }
   k.anim = (a) => {
@@ -649,13 +686,14 @@ function zip(k) {
     k.group.add(slab);
   } else enclosure(k, w, h);
   const guide = 0.06, box = 0.14;
-  k.box(guide, h - box, 0.12, -w / 2 + guide / 2, (h - box) / 2, 0);
-  k.box(guide, h - box, 0.12, w / 2 - guide / 2, (h - box) / 2, 0);
-  k.box(w + 0.04, box, box, 0, h - box / 2, 0);
+  part(k.box(guide, h - box, 0.12, -w / 2 + guide / 2, (h - box) / 2, 0), 'guides', [-0.4, 0, 1.1], WIN.frame);
+  part(k.box(guide, h - box, 0.12, w / 2 - guide / 2, (h - box) / 2, 0), 'guides', [0.4, 0, 1.1], WIN.frame, true);
+  part(k.box(w + 0.04, box, box, 0, h - box / 2, 0), 'motor', [0, 0.17, 1.1], WIN.light, true);
   const fabric = new THREE.Mesh(new THREE.PlaneGeometry(w - 2 * guide, 1), k.m.zipFabric);
   fabric.castShadow = true;
   k.group.add(fabric);
-  const bar = k.box(w - 2 * guide, 0.05, 0.06, 0, 0, 0);
+  part(fabric, 'fabric', [0, 0, 1.6], WIN.cover, true);
+  const bar = part(k.box(w - 2 * guide, 0.05, 0.06, 0, 0, 0), 'bar', [0, -0.14, 1.6], WIN.posts, true);
   k.anim = (a) => {
     const drop = Math.max(0.05, (h - box) * (1 - (a.open == null ? 0.25 : a.open)));
     fabric.scale.set(1, drop, 1);
@@ -862,7 +900,10 @@ export function createViewer(container, options) {
     lamp: new THREE.MeshBasicMaterial({ color: '#2a2826' }),
     coping: new THREE.MeshStandardMaterial({ color: '#e2dbcf', roughness: 0.7 }),
     water: poolWaterMaterial(cubes.day),
-    platform: new THREE.MeshStandardMaterial({ color: '#b3ab9f', roughness: 0.42 })
+    platform: new THREE.MeshStandardMaterial({ color: '#b3ab9f', roughness: 0.42 }),
+    // the frame and the louvres while the exploded view points at them
+    frameHi: new THREE.MeshStandardMaterial({ color: '#383e42', metalness: 0, roughness: 0.46, emissive: '#c9964f' }),
+    louvreHi: new THREE.MeshStandardMaterial({ color: '#40464a', metalness: 0, roughness: 0.5, emissive: '#c9964f' })
   };
 
   // studio set
@@ -895,7 +936,7 @@ export function createViewer(container, options) {
   // rain: dry under a closed roof
   let raining = false, hours = 16;
   const rain = makeRain(small ? 900 : 1800, () => {
-    if (!kit || !(roofy || enclosed)) return null;
+    if (!kit || !(roofy || enclosed) || anim.explode > 0.02) return null;
     if (kitType === 'bioclimatic' && anim.angle > 9) return null; // open louvres let the rain through
     const { w, d, h } = dimsNow;
     return enclosed ? { x0: -w / 2 - 0.1, x1: w / 2 + 0.1, z0: -d, z1: 0.15, y: h + 0.4 } : { x0: -w / 2, x1: w / 2, z0: -d / 2, z1: d / 2, y: h };
@@ -940,7 +981,7 @@ export function createViewer(container, options) {
   let enclosed = false, userMoved = false, kitType = '';
   let roofy = true, dimsNow = { w: 4.5, d: 3.5, h: 2.6 }, view = 'corner', framed = null, firstFrame = true;
   let frameDist = FOG_REF; // framing distance of the current view and size: the fog scales with it
-  const anim = { angle: 30, open: 0.3, extension: 0.8, sideOpen: 0.3 };
+  const anim = { angle: 30, open: 0.3, extension: 0.8, sideOpen: 0.3, explode: 0 };
   const target = Object.assign({}, anim);
   const fly = { t: 1, from: new THREE.Vector3(), to: new THREE.Vector3(), tFrom: new THREE.Vector3(), tTo: new THREE.Vector3(), dur: 1.6 };
 
@@ -953,13 +994,183 @@ export function createViewer(container, options) {
     dimGroup.add(l);
   }
 
+  // --- exploded view -----------------------------------------------------------------------------
+  // Every marked object of the kit hangs in a pivot of its own, so that the louvres still turn and the panels
+  // still slide (kit.anim places the object) while it is away from its place (the pivot).
+  let units = [], burstRate = 1 / 1.9, focus = null, glow = 0;
+  function collectUnits() {
+    const found = [];
+    kit.group.traverse((m) => { if (m.userData.x) found.push(m); });
+    units = found.map((obj) => {
+      const pivot = new THREE.Group();
+      obj.parent.add(pivot);
+      pivot.add(obj);
+      return Object.assign({ obj, pivot, s: 0 }, obj.userData.x);
+    });
+    kit.group.traverse((m) => {
+      if (!m.isMesh) return;
+      let p = m;
+      while (p && !p.userData.x) p = p.parent;
+      m.userData.part = p ? p.userData.x.part : null;
+      m.userData.mat = m.material;
+    });
+  }
+  function placeUnits() {
+    for (const u of units) {
+      u.s = THREE.MathUtils.clamp((anim.explode - u.win[0]) / (u.win[1] - u.win[0]), 0, 1);
+      const e = burst(u.s);
+      u.pivot.position.set(u.off[0] * e, u.off[1] * e, u.off[2] * e);
+    }
+  }
+  // the parts need more room than the assembled system: the camera steps back and looks a little higher
+  const spread = (x) => {
+    const e = THREE.MathUtils.smoothstep(x, 0, 0.45); // with the cover, which travels furthest and leaves first
+    // (an awning stands highest of all: rails, cloth and motor box above the glass above the rafters)
+    if (kitType === 'awning') return { far: 1 + 0.42 * e, up: 1.15 * e, out: 0 };
+    return roofy ? { far: 1 + 0.3 * e, up: 0.72 * e, out: 0 } : { far: 1 + 0.22 * e, up: 0.12 * e, out: 1.3 * e };
+  };
+  let framing = { far: 1, up: 0, out: 0 };
+  function reframe() {
+    const now = spread(anim.explode), f = now.far / framing.far;
+    const move = (pos, tgt) => {
+      pos.sub(tgt).multiplyScalar(f);
+      tgt.y += now.up - framing.up; tgt.z += now.out - framing.out;
+      pos.add(tgt);
+    };
+    if (view !== 'inside') {
+      move(camera.position, controls.target);
+      if (fly.t < 1) { move(fly.from, fly.tFrom); move(fly.to, fly.tTo); }
+    }
+    framing = now;
+    applyFog();
+  }
+  function setExplode(v, seconds) {
+    target.explode = THREE.MathUtils.clamp(+v || 0, 0, 1);
+    burstRate = 1 / Math.max(0.05, seconds || 1.9);
+  }
+  // point at one part: its profiles warm up and only its callout stays; null: all of them
+  function setFocus(name) {
+    if (focus === (name || null)) return;
+    focus = name || null;
+    glow = 0;
+    paintFocus();
+  }
+  function paintFocus() {
+    if (!kit) return;
+    kit.group.traverse((m) => {
+      if (!m.isMesh || !m.userData.mat) return;
+      const own = m.userData.mat, on = focus && m.userData.part === focus;
+      m.material = on && own === mats.frame ? mats.frameHi : on && own === mats.louvre ? mats.louvreHi : own;
+    });
+  }
+
+  // Callouts: a dot on the part, a thin line and its name in a column at the side, like in a technical drawing.
+  const SVG = 'http://www.w3.org/2000/svg';
+  const wires = document.createElementNS(SVG, 'svg');
+  wires.setAttribute('class', 'cfg-wires');
+  const calloutLayer = document.createElement('div');
+  calloutLayer.className = 'cfg-labels';
+  calloutLayer.appendChild(wires);
+  container.appendChild(calloutLayer);
+  let callouts = [], inset = { t: 20, r: 20, b: 20, l: 20 };
+  function setCallouts(list, room) {
+    if (room) inset = Object.assign({ t: 20, r: 20, b: 20, l: 20 }, room);
+    const old = callouts;
+    callouts = (list || []).map((c) => {
+      const same = old.find((o) => o.part === c.part);
+      const L = same || { part: c.part, el: document.createElement('div'), wire: document.createElementNS(SVG, 'path'), dot: document.createElementNS(SVG, 'circle'), side: 0, x: 0, y: 0, alpha: 0 };
+      if (!same) {
+        L.el.className = 'cfg-callout'; L.dot.setAttribute('r', '3.5');
+        L.el.style.opacity = L.wire.style.opacity = L.dot.style.opacity = 0;
+        calloutLayer.appendChild(L.el); wires.append(L.wire, L.dot);
+      }
+      L.title = c.title; L.text = c.text || '';
+      L.el.replaceChildren();
+      const b = document.createElement('b'), i = document.createElement('span');
+      b.textContent = L.title; i.textContent = L.text;
+      L.el.append(b); if (L.text) L.el.append(i);
+      L.w = 0; // measured when it is placed
+      return L;
+    });
+    old.filter((o) => !callouts.includes(o)).forEach((o) => { o.el.remove(); o.wire.remove(); o.dot.remove(); });
+  }
+  const spot = new THREE.Vector3();
+  function placeCallouts(dt, W, H) {
+    if (!callouts.length) return false;
+    let settling = false;
+    const shownNow = [];
+    for (const L of callouts) {
+      const mine = units.filter((u) => u.part === L.part);
+      const u = mine.find((x) => x.label) || mine[mine.length - 1];
+      const on = u && u.s > 0.45 && anim.explode > 0.03 && (!focus || focus === L.part);
+      const want = on ? 1 : 0;
+      if (Math.abs(want - L.alpha) > 0.01) { L.alpha += (want - L.alpha) * Math.min(1, dt * 9); settling = true; } else L.alpha = want;
+      if (u) {
+        const mesh = u.obj.isMesh ? u.obj : u.obj.children.find((m) => m.isMesh) || u.obj;
+        if (mesh.geometry && !mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+        spot.copy(mesh.geometry ? mesh.geometry.boundingSphere.center : spot.set(0, 0, 0));
+        mesh.localToWorld(spot).project(camera);
+        L.ax = ((spot.x + 1) / 2) * W; L.ay = ((1 - spot.y) / 2) * H;
+        if (on) shownNow.push(L);
+      }
+    }
+    // left or right of the model's middle, whichever the part is on; only a clear crossing changes the side
+    const mid = shownNow.reduce((a, L) => a + L.ax, 0) / Math.max(1, shownNow.length);
+    shownNow.sort((a, b) => a.ay - b.ay);
+    shownNow.forEach((L, i) => {
+      // (a part on its own: the side of the picture it is on)
+      const d = L.d = (L.ax - (shownNow.length > 1 ? mid : W / 2)) / W;
+      L.fresh = !L.side;
+      if (!L.side) L.side = Math.abs(d) < 0.03 ? (i % 2 ? 1 : -1) : d < 0 ? -1 : 1;
+      else if (d * L.side < -0.09) L.side = -L.side;
+      if (!L.w) { L.w = L.el.offsetWidth; L.h = L.el.offsetHeight; }
+    });
+    // two columns of about the same length: names of parts near the middle can go to either side
+    for (let i = 0; i < 3; i++) {
+      const left = shownNow.filter((L) => L.side < 0), right = shownNow.filter((L) => L.side > 0);
+      const long = left.length > right.length ? left : right;
+      if (Math.abs(left.length - right.length) < 2) break;
+      const pick = long.filter((L) => Math.abs(L.d) < 0.08).sort((a, b) => Math.abs(a.d) - Math.abs(b.d))[0];
+      if (!pick) break;
+      pick.side = -pick.side;
+    }
+    for (const side of [-1, 1]) {
+      const col = shownNow.filter((L) => L.side === side), gap = H < 320 ? 4 : 10;
+      let y = inset.t;
+      col.forEach((L) => { L.ty = Math.max(y, L.ay - L.h / 2); y = L.ty + L.h + gap; });
+      let max = H - inset.b;
+      for (let i = col.length - 1; i >= 0; i--) { col[i].ty = Math.min(col[i].ty, max - col[i].h); max = col[i].ty - gap; }
+      col.forEach((L) => {
+        // beside the part, not at the far edge of a wide stage
+        L.tx = side < 0 ? Math.max(inset.l, Math.min(L.ax - L.w - 60, mid - W * 0.3 - L.w * 0.5)) : Math.min(W - inset.r - L.w, Math.max(L.ax + 60, mid + W * 0.3 - L.w * 0.5));
+        // no room on the right: a single name goes to the left instead of over its own part
+        if (side > 0 && shownNow.length === 1 && L.tx < L.ax + 24) L.tx = Math.max(Math.min(inset.l, L.ax - L.w - 24), L.ax - L.w - 70);
+      });
+    }
+    for (const L of callouts) {
+      if (L.tx != null && L.alpha > 0) {
+        const f = L.fresh ? 1 : Math.min(1, dt * 8);
+        if (Math.abs(L.tx - L.x) + Math.abs(L.ty - L.y) > 0.6 && f < 1) settling = true;
+        L.x += (L.tx - L.x) * f; L.y += (L.ty - L.y) * f;
+        const ex = L.x + L.w / 2 < L.ax ? L.x + L.w : L.x, ey = L.y + L.h / 2, bend = ex + (L.ax - ex) * 0.35;
+        L.el.style.transform = `translate(${L.x.toFixed(1)}px, ${L.y.toFixed(1)}px)`;
+        L.wire.setAttribute('d', `M${ex.toFixed(1)} ${ey.toFixed(1)}H${bend.toFixed(1)}L${L.ax.toFixed(1)} ${L.ay.toFixed(1)}`);
+        L.dot.setAttribute('cx', L.ax.toFixed(1)); L.dot.setAttribute('cy', L.ay.toFixed(1));
+      }
+      L.el.style.opacity = L.wire.style.opacity = L.dot.style.opacity = L.alpha.toFixed(2);
+      if (L.alpha === 0) L.side = 0;
+    }
+    return settling;
+  }
+
   function disposeGroup(g) { g.traverse((m) => { if (m.geometry) m.geometry.dispose(); }); }
 
   // camera position for a named view
   function viewPose(name) {
     const { w, d, h } = dimsNow;
     const size = Math.max(w, d, h * 1.4);
-    const dist = ((size * 2.3 + 3.2) * Math.max(1, 1.35 / camera.aspect)) / (opts.zoom || 1);
+    const zoom = typeof opts.zoom === 'function' ? opts.zoom(camera.aspect) : opts.zoom || 1;
+    const dist = ((size * 2.3 + 3.2) * Math.max(1, 1.35 / camera.aspect)) / zoom;
     const tgt = new THREE.Vector3(0, h * (name === 'top' ? 0.1 : 0.42), roofy ? 0 : enclosed ? -d / 2 + 0.3 : -0.3);
     let pos;
     if (name === 'inside' && enclosed) {
@@ -974,6 +1185,10 @@ export function createViewer(container, options) {
     } else {
       const v = VIEWS[name] || VIEWS.corner;
       pos = new THREE.Vector3(v[0], v[1], v[2]).normalize().multiplyScalar(dist).add(new THREE.Vector3(0, h * 0.3, 0));
+      framing = spread(anim.explode);
+      pos.sub(tgt).multiplyScalar(framing.far);
+      tgt.y += framing.up; tgt.z += framing.out;
+      pos.add(tgt);
     }
     return { pos, tgt, dist };
   }
@@ -985,7 +1200,7 @@ export function createViewer(container, options) {
     // a wider lens when standing on the enclosed terrace, so the whole opening is in view
     camera.fov = name === 'inside' && enclosed ? 58 : 30;
     camera.updateProjectionMatrix();
-    controls.maxDistance = pose.dist * 1.7;
+    controls.maxDistance = pose.dist * 2.2;
     if (Math.abs(pose.dist - frameDist) > 0.01) { frameDist = pose.dist; applyFog(); }
     if (instant) { camera.position.copy(pose.pos); controls.target.copy(pose.tgt); fly.t = 1; return; }
     fly.from.copy(camera.position); fly.to.copy(pose.pos);
@@ -1088,6 +1303,7 @@ export function createViewer(container, options) {
     if (kit) { scene.remove(kit.group); disposeGroup(kit.group); }
     mats.frame.color.set(o.color || '#383e42');
     mats.louvre.color.set(o.color || '#383e42').offsetHSL(0, 0, 0.04);
+    mats.frameHi.color.copy(mats.frame.color); mats.louvreHi.color.copy(mats.louvre.color);
     mats.zipFabric.color.set(o.fabric || ZIP_FABRIC); // back to the default when no fabric is given
     kit = new Kit(o, mats);
     kitType = type;
@@ -1096,6 +1312,7 @@ export function createViewer(container, options) {
     assignLeds();
     applyLights();
     kit.anim(anim);
+    collectUnits(); placeUnits(); paintFocus();
     shadowsDirty();
     warmUp();
 
@@ -1247,7 +1464,7 @@ export function createViewer(container, options) {
   // Fog distances, set for the default framing and scaled with the current one, so that a large system
   // (framed from further away) does not fade into the fog.
   function applyFog() {
-    const k = Math.max(1, frameDist / FOG_REF), wet = raining && mode !== 'studio';
+    const k = Math.max(1, frameDist / FOG_REF) * framing.far, wet = raining && mode !== 'studio';
     const [near, far] = mode === 'day' ? (wet ? [14, 110] : [50, 420]) : mode === 'studio' ? [12, 30] : [30, 130];
     scene.fog.near = near * k; scene.fog.far = far * k;
   }
@@ -1272,7 +1489,9 @@ export function createViewer(container, options) {
   }
 
   function setMode(m) { mode = m === 'night' || m === 'day' ? m : 'studio'; applyLights(); stage(); }
-  function setDims(on) { showDims = !!on; dimGroup.visible = showDims; labelLayer.hidden = !showDims; }
+  function setDims(on) { showDims = !!on; tellDims(); }
+  // (a size measured between parts that hang in the air would be wrong: no dimension lines in the exploded view)
+  function tellDims() { const on = showDims && anim.explode < 0.02; dimGroup.visible = on; labelLayer.hidden = !on; }
   function setProps(on) { showProps = !!on; stage(); applyLights(); }
   function setTime(h) { hours = THREE.MathUtils.clamp(+h || 12, 6, 20); if (mode === 'day') applyLights(); }
   function setRain(on) { raining = !!on; applyLights(); }
@@ -1330,6 +1549,8 @@ export function createViewer(container, options) {
     bloom.resolution.set(wpx / 2, hpx / 2);
     const was = camera.aspect;
     camera.aspect = wpx / hpx;
+    // the model beside the text that lies over the picture (fractions of the picture: right, down)
+    if (opts.shift) { const [sx, sy] = opts.shift(camera.aspect); camera.setViewOffset(wpx, hpx, -sx * wpx, -sy * hpx, wpx, hpx); }
     camera.updateProjectionMatrix();
     // the framing distance depends on the aspect ratio: re-frame after a real size change
     // (e.g. a phone layout settling) unless the visitor has already moved the camera
@@ -1379,12 +1600,28 @@ export function createViewer(container, options) {
     if (!visible && shown) { run = 0; return; }
     if (afterRest) { afterRest = false; if (ms < 1000) restCost = ms; }
 
-    let moving = false;
-    for (const k in target) {
-      const diff = target[k] - anim[k];
-      if (Math.abs(diff) > 1e-3) { anim[k] += diff * Math.min(1, dt * 7); moving = true; }
+    let moving = false, blades = false;
+    if (target.explode !== anim.explode) {
+      // (at an even pace: the pieces have their own rhythm inside it)
+      const step = dt * burstRate, diff = target.explode - anim.explode;
+      anim.explode = Math.abs(diff) <= step ? target.explode : anim.explode + Math.sign(diff) * step;
+      placeUnits(); reframe(); tellDims();
+      shadowsDirty();
+      moving = true;
     }
-    if (moving && kit) { kit.anim(anim); shadowsDirty(); }
+    if (focus && glow < 1) glow = Math.min(1, glow + dt * 1.6);
+    if (focus) {
+      // a warm pulse that stays as a soft glow
+      const g = 0.1 * glow + 0.5 * Math.sin(Math.PI * glow) * (1 - glow * 0.4);
+      mats.frameHi.emissiveIntensity = g; mats.louvreHi.emissiveIntensity = g;
+      if (glow < 1) { moving = true; dirty = true; }
+    }
+    for (const k in target) {
+      if (k === 'explode') continue;
+      const diff = target[k] - anim[k];
+      if (Math.abs(diff) > 1e-3) { anim[k] += diff * Math.min(1, dt * 7); moving = blades = true; }
+    }
+    if (blades && kit) { kit.anim(anim); shadowsDirty(); }
     const flying = fly.t < 1;
     if (flying) {
       fly.t = Math.min(1, fly.t + dt / fly.dur);
@@ -1429,7 +1666,8 @@ export function createViewer(container, options) {
       shown = true;
       if (opts.onReady) opts.onReady();
     }
-    if (showDims) {
+    if (callouts.length && placeCallouts(dt, container.clientWidth, container.clientHeight)) { lastMotion = t; dirty = true; }
+    if (showDims && !labelLayer.hidden) {
       const r = container.getBoundingClientRect();
       for (const k in labels) {
         const L = labels[k];
@@ -1473,13 +1711,28 @@ export function createViewer(container, options) {
     setFurniture: edit(setFurniture),
     setAutoRotate: edit(setAutoRotate),
     resetView: edit(resetView),
+    setExplode: edit(setExplode),
+    setFocus: edit(setFocus),
+    setCallouts: edit(setCallouts),
     isReady: () => shown,
     // always at full resolution, whatever the picture is doing
-    snapshot() {
+    snapshot(assembled) {
       setRatio(gov.full);
+      const was = anim.explode;
+      if (assembled && was) {
+        // the finished product, whatever the exploded view is doing: put it together, take the picture, go on
+        const wanted = target.explode;
+        const show = (x) => { anim.explode = x; placeUnits(); reframe(); tellDims(); camera.lookAt(controls.target); renderer.shadowMap.needsUpdate = true; };
+        show(0);
+        let url;
+        try { url = this.snapshot(); } finally { show(was); target.explode = wanted; dirty = true; }
+        return url;
+      }
       composer.render();
       const src = renderer.domElement;
-      if (!showDims) return src.toDataURL('image/png');
+      const notes = anim.explode > 0.03 ? callouts.filter((L) => L.alpha > 0.5) : [];
+      const dims = showDims && !labelLayer.hidden;
+      if (!dims && !notes.length) return src.toDataURL('image/png');
       // the dimension texts are HTML over the canvas: draw them into the picture, so the lines keep their numbers
       const out = document.createElement('canvas');
       out.width = src.width; out.height = src.height;
@@ -1487,7 +1740,30 @@ export function createViewer(container, options) {
       g.drawImage(src, 0, 0);
       const r = container.getBoundingClientRect();
       g.scale(src.width / Math.max(1, r.width), src.height / Math.max(1, r.height));
-      for (const k in labels) {
+      for (const L of notes) {
+        const ex = L.x + L.w / 2 < L.ax ? L.x + L.w : L.x, ey = L.y + L.h / 2;
+        g.beginPath(); g.moveTo(ex, ey); g.lineTo(ex + (L.ax - ex) * 0.35, ey); g.lineTo(L.ax, L.ay);
+        g.lineWidth = 1.2; g.strokeStyle = 'rgba(228, 211, 180, 0.8)'; g.stroke();
+        g.beginPath(); g.arc(L.ax, L.ay, 3.5, 0, 7); g.fillStyle = '#e4d3b4'; g.fill();
+        g.beginPath(); if (g.roundRect) g.roundRect(L.x, L.y, L.w, L.h, 12); else g.rect(L.x, L.y, L.w, L.h);
+        g.fillStyle = 'rgba(20, 19, 18, 0.82)'; g.fill(); g.lineWidth = 1; g.strokeStyle = 'rgba(228, 211, 180, 0.35)'; g.stroke();
+        const box = L.el.getBoundingClientRect();
+        g.textAlign = 'left'; g.textBaseline = 'middle';
+        for (const node of L.el.children) {
+          const cs = getComputedStyle(node), nr = node.getBoundingClientRect();
+          if (!nr.width) continue;
+          g.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; g.fillStyle = cs.color;
+          // break the lines where the page does
+          const lh = parseFloat(cs.lineHeight) || nr.height, words = node.textContent.split(' ');
+          let row = '', y = L.y + nr.top - box.top + lh / 2;
+          const x = L.x + nr.left - box.left;
+          for (const word of words) {
+            if (row && g.measureText(row + ' ' + word).width > nr.width + 1) { g.fillText(row, x, y); row = word; y += lh; } else row = row ? row + ' ' + word : word;
+          }
+          g.fillText(row, x, y);
+        }
+      }
+      if (dims) for (const k in labels) {
         const L = labels[k];
         const text = L.el.textContent;
         if (!L.on || !text) continue;
@@ -1510,7 +1786,7 @@ export function createViewer(container, options) {
     dispose() {
       disposed = true; cancelAnimationFrame(raf);
       if (io) io.disconnect(); if (ro) ro.disconnect();
-      container.removeChild(renderer.domElement); container.removeChild(labelLayer);
+      container.removeChild(renderer.domElement); container.removeChild(labelLayer); container.removeChild(calloutLayer);
       // three.js polls the programs it is compiling: release the renderer only once that has finished
       const release = () => { composer.dispose(); renderer.dispose(); };
       if (compiling) compiling.then(release, release); else release();

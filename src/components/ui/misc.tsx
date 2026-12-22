@@ -199,7 +199,7 @@ export function Accent({ text, className, accentClassName }: { text: string; cla
     <span className={className}>
       {parts.map((p, i) =>
         p.startsWith('*') && p.endsWith('*') ? (
-          <em key={i} className={cn('font-display italic text-brand-600', accentClassName)}>
+          <em key={i} className={cn('font-display italic', accentClassName ?? 'text-brand-600')}>
             {p.slice(1, -1)}
           </em>
         ) : (
