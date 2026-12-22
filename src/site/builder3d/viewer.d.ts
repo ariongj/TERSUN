@@ -58,6 +58,8 @@ export interface Viewer {
   resetView(): void;
   /** Exploded view, 0 (assembled) to 1 (every part apart); `seconds` is the time for the whole way. */
   setExplode(amount: number, seconds?: number): void;
+  /** Opening: the system starts in parts and builds itself, from the posts up to the roof. */
+  assemble(seconds?: number): void;
   /** Points at one part (its profiles glow, only its callout shows); null: all parts. */
   setFocus(part: string | null): void;
   /** The names shown beside the parts of the exploded view, and the space (px) to keep free at the edges. */

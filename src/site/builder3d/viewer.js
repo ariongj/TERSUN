@@ -1031,7 +1031,7 @@ export function createViewer(container, options) {
   };
   let framing = { far: 1, up: 0, out: 0 };
   function reframe() {
-    const now = spread(anim.explode), f = now.far / framing.far;
+    const now = spread(intro ? 0 : anim.explode), f = now.far / framing.far;
     const move = (pos, tgt) => {
       pos.sub(tgt).multiplyScalar(f);
       tgt.y += now.up - framing.up; tgt.z += now.out - framing.out;
@@ -1044,7 +1044,19 @@ export function createViewer(container, options) {
     framing = now;
     applyFog();
   }
+  // Opening: the system builds itself — posts, light, frame, and the roof last. The camera stays where it frames the
+  // finished product, and nothing is named meanwhile. `wait`: a breath with the parts in the air before they move.
+  let intro = false, wait = 0;
+  function assemble(seconds) {
+    if (!kit) return;
+    intro = true; wait = 0.3;
+    anim.explode = 1; target.explode = 0;
+    burstRate = 1 / Math.max(0.05, seconds || 2.4);
+    placeUnits(); reframe(); tellDims(); shadowsDirty();
+  }
   function setExplode(v, seconds) {
+    if (intro && v > 0) { intro = false; flyTo(view); } // taken apart while it is still being built: step back for it
+    else if (intro) return; // it is coming together already
     target.explode = THREE.MathUtils.clamp(+v || 0, 0, 1);
     burstRate = 1 / Math.max(0.05, seconds || 1.9);
   }
@@ -1102,7 +1114,7 @@ export function createViewer(container, options) {
     for (const L of callouts) {
       const mine = units.filter((u) => u.part === L.part);
       const u = mine.find((x) => x.label) || mine[mine.length - 1];
-      const on = u && u.s > 0.45 && anim.explode > 0.03 && (!focus || focus === L.part);
+      const on = u && !intro && u.s > 0.45 && anim.explode > 0.03 && (!focus || focus === L.part);
       const want = on ? 1 : 0;
       if (Math.abs(want - L.alpha) > 0.01) { L.alpha += (want - L.alpha) * Math.min(1, dt * 9); settling = true; } else L.alpha = want;
       if (u) {
@@ -1185,7 +1197,7 @@ export function createViewer(container, options) {
     } else {
       const v = VIEWS[name] || VIEWS.corner;
       pos = new THREE.Vector3(v[0], v[1], v[2]).normalize().multiplyScalar(dist).add(new THREE.Vector3(0, h * 0.3, 0));
-      framing = spread(anim.explode);
+      framing = spread(intro ? 0 : anim.explode);
       pos.sub(tgt).multiplyScalar(framing.far);
       tgt.y += framing.up; tgt.z += framing.out;
       pos.add(tgt);
@@ -1601,11 +1613,16 @@ export function createViewer(container, options) {
     if (afterRest) { afterRest = false; if (ms < 1000) restCost = ms; }
 
     let moving = false, blades = false;
-    if (target.explode !== anim.explode) {
+    if (wait > 0) {
+      if (shown) wait -= dt;
+      moving = true;
+    } else if (target.explode !== anim.explode) {
       // (at an even pace: the pieces have their own rhythm inside it)
-      const step = dt * burstRate, diff = target.explode - anim.explode;
+      // (the opening keeps to the clock, so that a slow machine shows fewer pictures of it, not a longer one)
+      const step = (intro ? Math.min(0.6, ms / 1000) : dt) * burstRate, diff = target.explode - anim.explode;
       anim.explode = Math.abs(diff) <= step ? target.explode : anim.explode + Math.sign(diff) * step;
       placeUnits(); reframe(); tellDims();
+      if (anim.explode === target.explode) intro = false;
       shadowsDirty();
       moving = true;
     }
@@ -1712,6 +1729,7 @@ export function createViewer(container, options) {
     setAutoRotate: edit(setAutoRotate),
     resetView: edit(resetView),
     setExplode: edit(setExplode),
+    assemble: edit(assemble),
     setFocus: edit(setFocus),
     setCallouts: edit(setCallouts),
     isReady: () => shown,

@@ -370,6 +370,14 @@ export default function Builder3DPage({ sales }: { sales?: SalesMode }) {
 
   const viewType = viewerParams(system, state).type;
   useEffect(() => viewerRef.current?.setExplode(apart ? 1 : 0, apart ? 2.2 : 1.1), [apart]);
+  // every opening — of the builder and of another system in it — starts with the system building itself
+  // (not while the visitor has the parts apart, nor for one who asked the device for less motion)
+  const apartNow = useRef(apart);
+  apartNow.current = apart;
+  useEffect(() => {
+    if (apartNow.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    viewerRef.current?.assemble();
+  }, [system.id]);
   useEffect(() => {
     const list = partsOf(viewType, state).map((p) => ({ part: p.part, title: l(p.title), text: l(p.text) }));
     // clear of the title and tools above and of the corner tools below
