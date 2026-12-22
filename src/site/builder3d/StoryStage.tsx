@@ -35,6 +35,7 @@ export default function StoryStage({ control, names, onReady }: { control: RefOb
       v = createViewer(el, {
         // embed: the page keeps scrolling over the scene (no zoom, vertical swipes scroll)
         embed: true,
+        glide: 0.32,
         // beside the text on wide screens, above it on phones
         shift: (aspect) => (aspect > 1.05 ? [0.19, 0.05] : [0, -0.12]),
         zoom: (aspect) => (aspect > 1.05 ? 1.14 : Math.min(1.9, 1.35 / aspect) * 0.86),

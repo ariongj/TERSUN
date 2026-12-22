@@ -788,7 +788,7 @@ export default function Builder3DPage({ sales }: { sales?: SalesMode }) {
   ] as const;
 
   const viewsRow = (
-    <div className="no-scrollbar flex min-w-0 overflow-x-auto rounded-full bg-black/40 p-1 ring-1 ring-white/10 backdrop-blur-md">
+    <div className="no-scrollbar flex min-w-0 overflow-x-auto rounded-full bg-black/60 p-1 ring-1 ring-white/10">
       {VIEWS.map((v) => (
         <button key={v} onClick={() => pickView(v)} className={pill(view === v && !rotate, true)} aria-pressed={view === v && !rotate}>
           {t(v)}
@@ -797,7 +797,7 @@ export default function Builder3DPage({ sales }: { sales?: SalesMode }) {
     </div>
   );
   const toolsRow = (
-    <div className="pointer-events-auto flex shrink-0 gap-1 rounded-full bg-black/40 p-1 ring-1 ring-white/10 backdrop-blur-md">
+    <div className="pointer-events-auto flex shrink-0 gap-1 rounded-full bg-black/60 p-1 ring-1 ring-white/10">
       <button onClick={() => setShowDims((x) => !x)} className={pill(showDims)} title={t('dims')} aria-label={t('dims')} aria-pressed={showDims}>
         <Ruler className="h-3.5 w-3.5" />
       </button>
@@ -841,7 +841,7 @@ export default function Builder3DPage({ sales }: { sales?: SalesMode }) {
           {gl && !ready3d && (
             <div className="absolute inset-0 grid place-items-center">
               <img src={system.image.replace(/\.webp$/, '-sm.webp')} {...sizeOf(system.image.replace(/\.webp$/, '-sm.webp'))} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-2xl" />
-              <div className="relative inline-flex items-center gap-2.5 rounded-full bg-black/45 px-5 py-2.5 text-[13px] font-semibold text-white/85 ring-1 ring-white/10 backdrop-blur-md">
+              <div className="relative inline-flex items-center gap-2.5 rounded-full bg-black/65 px-5 py-2.5 text-[13px] font-semibold text-white/85 ring-1 ring-white/10">
                 <Loader2 className="h-4 w-4 animate-spin" /> {t('loading')}
               </div>
             </div>
@@ -872,7 +872,7 @@ export default function Builder3DPage({ sales }: { sales?: SalesMode }) {
           </div>
 
           {/* mode switch */}
-          <div className={cn('absolute flex rounded-full bg-black/40 p-1 ring-1 ring-white/10 backdrop-blur-md', short ? 'right-3 top-3' : 'right-4 top-4 sm:right-6 sm:top-6')}>
+          <div className={cn('absolute flex rounded-full bg-black/60 p-1 ring-1 ring-white/10', short ? 'right-3 top-3' : 'right-4 top-4 sm:right-6 sm:top-6')}>
             {(
               [
                 ['studio', <Lamp key="s" className="h-3.5 w-3.5" />],

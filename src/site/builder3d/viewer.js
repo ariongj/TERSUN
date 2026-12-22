@@ -793,14 +793,21 @@ const VIEWS = {
   inside: null
 };
 
+// The resolution this device kept up with, remembered for the next opening (of this visit).
+const KNOWN = 'tersun-3d-pace';
+const recall = () => { try { return Math.min(1, Math.max(0.3, +sessionStorage.getItem(KNOWN) || 1)); } catch { return 1; } };
+const remember = (x) => { try { sessionStorage.setItem(KNOWN, x.toFixed(2)); } catch { /* private window */ } };
+
 export function createViewer(container, options) {
   const opts = options || {};
   const small = Math.min(window.innerWidth, window.innerHeight) < 700;
-  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+  // (the edges are smoothed in the composer's own buffer, and a snapshot is read right after it is drawn: smoothing
+  // or keeping the canvas as well would only cost memory and time on every frame)
+  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
   // Without a graphics chip the processor draws every pixel: one picture pixel per CSS pixel, and nothing at rest.
   const software = softwareWebgl();
   // Resolution: always full when the picture rests; in motion, what the device keeps up with (quality.js).
-  const gov = createGovernor(Math.min(window.devicePixelRatio || 1, software ? 1 : 2));
+  const gov = createGovernor(Math.min(window.devicePixelRatio || 1, software ? 1 : 2), recall());
   let ratio = gov.full;
   let dirty = true, lastMotion = -1e9; // something changed and must be drawn; when the picture last moved
   renderer.setPixelRatio(ratio);
@@ -843,7 +850,7 @@ export function createViewer(container, options) {
   }
 
   // post-processing: bloom makes the LED lines glow
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: small ? 2 : 4 }));
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: small || gov.full >= 1.75 ? 2 : 4 }));
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.35, 0.5, 0.92);
   composer.addPass(bloom);
@@ -960,7 +967,6 @@ export function createViewer(container, options) {
   // Only where the browser can compile shaders off the main thread; elsewhere (e.g. Firefox) compiling everything
   // up front would just lengthen the wait, so programs are built as they are first needed.
   const parallel = renderer.extensions.has('KHR_parallel_shader_compile');
-  if (parallel) scene.add(warm);
 
   // dimension labels (HTML overlay)
   const labelLayer = document.createElement('div');
@@ -976,6 +982,8 @@ export function createViewer(container, options) {
   const dimGroup = new THREE.Group();
   scene.add(dimGroup);
   const dimMat = new THREE.LineDashedMaterial({ color: '#d8bc8a', dashSize: 0.08, gapSize: 0.06, transparent: true, opacity: 0.8 });
+  warm.add(new THREE.Line(warmGeo, dimMat));
+  if (parallel) scene.add(warm);
 
   let kit = null, current = null, mode = 'studio', showDims = true, showProps = true;
   let enclosed = false, userMoved = false, kitType = '';
@@ -986,6 +994,14 @@ export function createViewer(container, options) {
   const fly = { t: 1, from: new THREE.Vector3(), to: new THREE.Vector3(), tFrom: new THREE.Vector3(), tTo: new THREE.Vector3(), dur: 1.6 };
 
   const shadowsDirty = () => { renderer.shadowMap.needsUpdate = true; dirty = true; gov.skip(2); };
+
+  // While parts move, the shadows follow on every frame, or on every other one where the device is short of time.
+  let owed = false, turn = 0;
+  const shadowsMove = () => {
+    dirty = true;
+    owed = gov.sustained < gov.full && ++turn % 2 === 1;
+    if (!owed) renderer.shadowMap.needsUpdate = true;
+  };
 
   function line(a, b) {
     const g = new THREE.BufferGeometry().setFromPoints([a, b]);
@@ -1045,11 +1061,12 @@ export function createViewer(container, options) {
     applyFog();
   }
   // Opening: the system builds itself — posts, light, frame, and the roof last. The camera stays where it frames the
-  // finished product, and nothing is named meanwhile. `wait`: a breath with the parts in the air before they move.
-  let intro = false, wait = 0;
+  // finished product, and nothing is named meanwhile. Before the parts move they hang in the air for a breath, and until the
+  // first frames (which load everything onto the graphics chip) are over: `held` ms so far, `calm` quick frames.
+  let intro = false, breath = null;
   function assemble(seconds) {
     if (!kit) return;
-    intro = true; wait = 0.3;
+    intro = true; breath = { held: 0, calm: 0 };
     anim.explode = 1; target.explode = 0;
     burstRate = 1 / Math.max(0.05, seconds || 2.4);
     placeUnits(); reframe(); tellDims(); shadowsDirty();
@@ -1553,9 +1570,10 @@ export function createViewer(container, options) {
     gov.skip(4);
   }
 
+  const box = { w: 1, h: 1 }; // the size of the picture on the page, so that no frame has to ask the page for it
   function resize() {
     const r = container.getBoundingClientRect();
-    const wpx = Math.max(1, r.width), hpx = Math.max(1, r.height);
+    const wpx = box.w = Math.max(1, r.width), hpx = box.h = Math.max(1, r.height);
     renderer.setSize(wpx, hpx, false);
     composer.setSize(wpx, hpx);
     bloom.resolution.set(wpx / 2, hpx / 2);
@@ -1575,7 +1593,7 @@ export function createViewer(container, options) {
 
   const tmp = new THREE.Vector3();
   const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-  let dragging = false, released = -1e9, lastDraw = 0, run = 0, restCost = 0, afterRest = false;
+  let dragging = false, released = -1e9, lastDraw = 0, drive = 0, run = 0, restCost = 0, afterRest = false;
   const prevCam = new THREE.Vector3().copy(camera.position);
   controls.addEventListener('end', () => { dragging = false; released = performance.now(); });
 
@@ -1613,17 +1631,31 @@ export function createViewer(container, options) {
     if (afterRest) { afterRest = false; if (ms < 1000) restCost = ms; }
 
     let moving = false, blades = false;
-    if (wait > 0) {
-      if (shown) wait -= dt;
+    if (breath) {
+      if (shown) {
+        breath.held += Math.min(ms, 300);
+        breath.calm = ms < 60 ? breath.calm + 1 : 0;
+        if (breath.held > 300 && (breath.calm > 3 || breath.held > 900)) breath = null;
+      }
       moving = true;
     } else if (target.explode !== anim.explode) {
-      // (at an even pace: the pieces have their own rhythm inside it)
-      // (the opening keeps to the clock, so that a slow machine shows fewer pictures of it, not a longer one)
-      const step = (intro ? Math.min(0.6, ms / 1000) : dt) * burstRate, diff = target.explode - anim.explode;
-      anim.explode = Math.abs(diff) <= step ? target.explode : anim.explode + Math.sign(diff) * step;
+      const diff = target.explode - anim.explode;
+      if (opts.glide) {
+        // led by the scroll position, which moves in jerks: follow it like on a spring, without ever stopping dead
+        const k = 2 / opts.glide, x = Math.exp(-k * dt), v = (drive + k * -diff) * dt;
+        const next = target.explode + (-diff + v) * x;
+        drive = (drive - k * v) * x;
+        anim.explode = Math.abs(diff) < 5e-4 && Math.abs(drive) < 5e-3 ? target.explode : next;
+        if (anim.explode === target.explode) drive = 0;
+      } else {
+        // at an even pace: the pieces have their own rhythm inside it (without a graphics chip the opening keeps to
+        // the clock: fewer pictures of it, not a longer one)
+        const step = (software && intro ? Math.min(0.6, ms / 1000) : Math.min(0.16, dt)) * burstRate;
+        anim.explode = Math.abs(diff) <= step ? target.explode : anim.explode + Math.sign(diff) * step;
+      }
       placeUnits(); reframe(); tellDims();
       if (anim.explode === target.explode) intro = false;
-      shadowsDirty();
+      shadowsMove();
       moving = true;
     }
     if (focus && glow < 1) glow = Math.min(1, glow + dt * 1.6);
@@ -1638,7 +1670,8 @@ export function createViewer(container, options) {
       const diff = target[k] - anim[k];
       if (Math.abs(diff) > 1e-3) { anim[k] += diff * Math.min(1, dt * 7); moving = blades = true; }
     }
-    if (blades && kit) { kit.anim(anim); shadowsDirty(); }
+    if (blades && kit) { kit.anim(anim); shadowsMove(); }
+    if (owed && !moving) { owed = false; renderer.shadowMap.needsUpdate = dirty = true; }
     const flying = fly.t < 1;
     if (flying) {
       fly.t = Math.min(1, fly.t + dt / fly.dur);
@@ -1646,10 +1679,12 @@ export function createViewer(container, options) {
       camera.position.lerpVectors(fly.from, fly.to, e);
       controls.target.lerpVectors(fly.tFrom, fly.tTo, e);
     }
-    controls.update();
+    // the same turn and the same glide on a 60 Hz, a 120 Hz and a struggling screen
+    controls.dampingFactor = 1 - Math.pow(0.93, dt * 60);
+    controls.update(dt);
     // The picture moves while something animates, a hand is on it, or the camera still glides visibly after
-    // the hand let go. The last, sub-pixel part of that glide does not count, and the glide is damped per
-    // frame, so at a low frame rate it gets a time limit: the picture sharpens soon after release.
+    // the hand let go. The last, sub-pixel part of that glide does not count, and it has a time
+    // limit: the picture sharpens soon after release.
     const drift = camera.position.distanceTo(prevCam);
     prevCam.copy(camera.position);
     const gliding = drift > camera.position.distanceTo(controls.target) * 8e-4 && t - released < 1200;
@@ -1665,7 +1700,7 @@ export function createViewer(container, options) {
     setRatio(rest ? gov.full : gov.sustained);
     if (rest) run = 0;
     // (a frame longer than 250 ms counts as a hiccup, unless it was the graphics side that took so long)
-    else if (++run >= 2) gov.sample(held ? Math.min(ms, 250) : ms, t);
+    else if (++run >= 2 && gov.sample(held ? Math.min(ms, 250) : ms, t)) remember(gov.sustained / gov.full);
     held = false;
 
     if (mode !== 'studio') {
@@ -1674,8 +1709,11 @@ export function createViewer(container, options) {
       wn.offset.x += wdt * 0.012; wn.offset.y += wdt * 0.021;
       if (rain.visible) rain.userData.step(wdt);
     }
+    // (the very first picture is drawn unseen: with the dimension lines, so that nothing is new when they appear)
+    if (!shown) dimGroup.visible = true;
     composer.render();
     submitted();
+    if (!shown) tellDims();
     lastDraw = t;
     dirty = false;
     afterRest = rest && weak;
@@ -1683,15 +1721,14 @@ export function createViewer(container, options) {
       shown = true;
       if (opts.onReady) opts.onReady();
     }
-    if (callouts.length && placeCallouts(dt, container.clientWidth, container.clientHeight)) { lastMotion = t; dirty = true; }
+    if (callouts.length && placeCallouts(dt, box.w, box.h)) { lastMotion = t; dirty = true; }
     if (showDims && !labelLayer.hidden) {
-      const r = container.getBoundingClientRect();
       for (const k in labels) {
         const L = labels[k];
         if (!L.on) { L.el.style.display = 'none'; continue; }
         tmp.copy(L.pos).project(camera);
         L.el.style.display = tmp.z > 1 ? 'none' : '';
-        L.el.style.transform = `translate(-50%, -50%) translate(${((tmp.x + 1) / 2) * r.width}px, ${((1 - tmp.y) / 2) * r.height}px)`;
+        L.el.style.transform = `translate(-50%, -50%) translate(${(((tmp.x + 1) / 2) * box.w).toFixed(1)}px, ${(((1 - tmp.y) / 2) * box.h).toFixed(1)}px)`;
       }
     }
   }
@@ -1716,7 +1753,7 @@ export function createViewer(container, options) {
   const edit = (fn) => (...args) => { dirty = true; lastMotion = performance.now(); return fn(...args); };
 
   return {
-    debug: { scene, renderer, sun, hemi, camera, controls, fly, gov, quality: () => ({ ratio, full: gov.full, sustained: gov.sustained }) },
+    debug: { scene, renderer, sun, hemi, camera, controls, fly, gov, apart: () => anim.explode, quality: () => ({ ratio, full: gov.full, sustained: gov.sustained }) },
     update: edit(update),
     setMode: edit(setMode),
     setNight: edit((on) => setMode(on ? 'night' : 'studio')),

@@ -24,7 +24,7 @@ function DemoBadge() {
   return (
     <Link
       to="/admin"
-      className="group fixed bottom-4 left-4 z-30 flex items-center gap-2.5 rounded-full bg-ink/90 py-1.5 pl-1.5 pr-4 text-[12px] font-semibold text-paper shadow-xl ring-1 ring-white/10 backdrop-blur transition-all hover:bg-ink"
+      className="group fixed bottom-4 left-4 z-30 flex items-center gap-2.5 rounded-full bg-ink/95 py-1.5 pl-1.5 pr-4 text-[12px] font-semibold text-paper shadow-xl ring-1 ring-white/10 transition-colors hover:bg-ink"
     >
       <span className="grid h-7 w-7 place-items-center rounded-full bg-brand-600">
         <LayoutDashboard className="h-3.5 w-3.5" />

@@ -91,6 +91,8 @@ export interface CreateViewerOptions {
    * first frame is the framing of the view.
    */
   embed?: boolean;
+  /** the exploded view follows a scroll position: how softly, in seconds */
+  glide?: number;
 }
 
 export function createViewer(container: HTMLElement, options?: CreateViewerOptions): Viewer;

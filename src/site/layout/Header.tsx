@@ -281,7 +281,7 @@ export function Header({ transparentTop = false }: { transparentTop?: boolean })
       <header
         className={cn(
           'sticky top-0 z-40 transition-[background,box-shadow,border-color] duration-300',
-          solid ? 'border-b border-line/80 bg-paper/90 backdrop-blur-xl' : 'border-b border-transparent bg-transparent',
+          solid ? 'border-b border-line/80 bg-paper/[0.97]' : 'border-b border-transparent bg-transparent',
           transparentTop && '-mb-[76px]',
         )}
         onMouseLeave={() => setMega(null)}
