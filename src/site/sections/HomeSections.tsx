@@ -20,6 +20,7 @@ import { useDb } from '@/store/db';
 import { useActiveProducts, useCategories, useSettings } from '@/store/hooks';
 import { isOnSale } from '@/lib/pricing';
 import { date } from '@/lib/format';
+import { byDemand } from '@/site/components/shop/filters';
 import { cn } from '@/lib/utils';
 import { usePublishedPosts } from '@/site/components/content/posts';
 
@@ -161,22 +162,22 @@ export function CategoriesSection({ data }: { data: DataOf<'categories'> }) {
             }
           />
         </Reveal>
-        <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:mt-14 lg:grid-cols-3 lg:gap-6 lg:pb-14">
+        <div className="mt-10 grid grid-cols-2 gap-3 sm:mt-12 sm:gap-4 lg:mt-14 lg:grid-cols-3 lg:gap-6 lg:pb-14">
           {cats.map((c, i) => {
             const n = products.filter((p) => p.categoryId === c.id).length;
             return (
               <Reveal key={c.id} delay={(i % 3) * 90} className={cn(i % 3 === 1 && 'lg:translate-y-14')}>
-                <Link to={`/shop/${c.slug}`} className="group relative block aspect-[4/5] overflow-hidden rounded-3xl bg-ink">
+                <Link to={`/shop/${c.slug}`} className="group relative block aspect-[4/5] overflow-hidden rounded-2xl bg-ink sm:rounded-3xl">
                   <Img src={c.image} alt={l(c.name)} className="absolute inset-0 h-full w-full object-cover transition-transform duration-[1.4s] ease-[cubic-bezier(.16,1,.3,1)] group-hover:scale-[1.07]" />
                   <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/15 to-transparent" />
-                  <div className="absolute left-5 top-5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold tracking-[0.18em] text-white backdrop-blur-md">{String(i + 1).padStart(2, '0')}</div>
-                  <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 p-6 sm:p-7">
-                    <div>
-                      <h3 className="display text-[34px] leading-none text-white sm:text-[40px]">{l(c.name)}</h3>
-                      <p className="mt-2 text-[14px] text-white/75">{l(c.tagline)}</p>
-                      <p className="mt-3 text-[11px] font-bold uppercase tracking-[0.18em] text-white/55">{h('productsCount', { n })}</p>
+                  <div className="absolute left-5 top-5 rounded-full bg-ink/35 max-sm:hidden px-3 py-1 text-[11px] font-bold tracking-[0.18em] text-white backdrop-blur-md">{String(i + 1).padStart(2, '0')}</div>
+                  <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 p-4 sm:p-7">
+                    <div className="min-w-0">
+                      <h3 className="display text-[22px] leading-none text-white sm:text-[40px]">{l(c.name)}</h3>
+                      <p className="mt-2 text-[14px] text-white/75 max-sm:hidden">{l(c.tagline)}</p>
+                      <p className="mt-2 text-[11px] font-bold uppercase tracking-[0.14em] text-white/70 sm:mt-3 sm:tracking-[0.18em]">{h('productsCount', { n })}</p>
                     </div>
-                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white text-ink transition-transform duration-500 group-hover:-rotate-45 group-hover:bg-brand-600 group-hover:text-white">
+                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white text-ink transition-transform duration-500 max-sm:hidden group-hover:-rotate-45 group-hover:bg-brand-600 group-hover:text-white">
                       <ArrowRight className="h-5 w-5" />
                     </span>
                   </div>
@@ -202,7 +203,7 @@ function pickProducts(products: Product[], mode: FeatMode, ids: string[]) {
     case 'manual':
       return ids.map((id) => products.find((p) => p.id === id)).filter(Boolean) as Product[];
     default:
-      return [...products].sort((a, b) => b.sold - a.sold);
+      return [...products].sort(byDemand);
   }
 }
 

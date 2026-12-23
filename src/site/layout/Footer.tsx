@@ -11,7 +11,7 @@ import { sendNewsletter } from '@/store/webApi';
 import { useDb } from '@/store/db';
 import { isPromo, type NavNode } from '@/admin/components/menus/links';
 import { useNavMenu } from '@/admin/components/menus/useNav';
-import { cn } from '@/lib/utils';
+import { cn, filled } from '@/lib/utils';
 
 const SEND_FAILED = { sq: 'Nuk u dërgua — provoni përsëri.', de: 'Nicht gesendet — bitte erneut versuchen.', en: 'Not sent — please try again.' };
 
@@ -86,8 +86,8 @@ export function Footer() {
         </div>
 
         {/* Columns */}
-        <div className="grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-12">
-          <div className="lg:col-span-4">
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 py-14 sm:gap-10 lg:grid-cols-12">
+          <div className="max-sm:col-span-2 lg:col-span-4">
             <Logo tone="light" tagline className="h-12" />
             <p className="mt-5 max-w-xs text-[14px] leading-relaxed text-paper/60">{about}</p>
             <div className="mt-6 flex gap-2">
@@ -109,7 +109,7 @@ export function Footer() {
 
           {menu.length ? <MenuColumns nodes={menu} /> : <DefaultColumns />}
 
-          <div className="lg:col-span-4">
+          <div className="max-sm:col-span-2 lg:col-span-4">
             <h3 className="mb-4 text-[11px] font-bold uppercase tracking-[0.2em] text-paper/45">{t('footer_contact')}</h3>
             <ul className="space-y-4 text-[14.5px] text-paper/80">
               <li className="flex gap-3">
@@ -147,7 +147,7 @@ export function Footer() {
 
         <div className="flex flex-col gap-3 border-t border-white/10 py-6 text-[12.5px] text-paper/45 sm:flex-row sm:items-center sm:justify-between">
           <span>
-            © {year} {settings.legalName} · {t('taxId')} {settings.pib} · {t('rights')}
+            © {year} {settings.legalName} {filled(settings.pib) ? ` · ${t('taxId')} ${filled(settings.pib)}` : ''} · {t('rights')}
           </span>
           <span className="flex items-center gap-5">
             <Link to="/admin" className="hover:text-white">
@@ -206,7 +206,7 @@ function MenuColumns({ nodes }: { nodes: NavNode[] }) {
   return (
     <>
       {slots.map((slot, si) => (
-        <div key={si} className={groups.length === 1 ? 'lg:col-span-4' : 'lg:col-span-2'}>
+        <div key={si} className={groups.length === 1 ? 'max-sm:col-span-2 lg:col-span-4' : 'lg:col-span-2'}>
           {slot.map((g, gi) => (
             <div key={g.id}>
               {g.heading && (

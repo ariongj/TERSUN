@@ -99,3 +99,19 @@ export function download(filename: string, content: string, type = 'application/
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+
+const SAMPLE_EXACT = ['+383 44 000 000', '+49 000 0000000', '81XXXXXX', '33XXXXXXX', 'XK05 XXXX XXXX XXXX XXXX'];
+const SAMPLE_PART = ['+383 44 000 000', '000 0000000'];
+
+/**
+ * True when a contact/legal value is still a seeded placeholder (then the website and the documents leave it out).
+ * Only a run of X's or an X after a digit counts: a real account number of Kosovo starts with "XK".
+ */
+export function isExample(value?: string | null) {
+  const v = (value ?? '').trim();
+  if (!v) return false;
+  return SAMPLE_EXACT.includes(v) || SAMPLE_PART.some((p) => v.includes(p)) || /XX|\dX/.test(v);
+}
+
+/** The value when it is really filled in. */
+export const filled = (value?: string | null) => (value?.trim() && !isExample(value) ? value.trim() : '');

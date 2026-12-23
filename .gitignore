@@ -8,3 +8,4 @@ docs/
 classic/dist/
 dist-server
 data
+!src/data

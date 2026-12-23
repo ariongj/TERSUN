@@ -125,7 +125,7 @@ export function AllHeader({ products, categories, sale, params }: { products: Pr
         </div>
 
         {/* Category tiles */}
-        <div className="mt-10 hidden gap-3 sm:grid sm:grid-cols-3 lg:grid-cols-6">
+        <div className={cn('mt-10 hidden gap-3 sm:grid sm:grid-cols-4', categories.length === 7 ? 'lg:grid-cols-7' : 'lg:grid-cols-6')}>
           {categories.map((c, i) => {
             const n = shown.filter((p) => p.categoryId === c.id).length;
             return (

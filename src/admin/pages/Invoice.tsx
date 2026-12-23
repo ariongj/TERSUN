@@ -10,7 +10,7 @@ import { common } from '@/i18n/common';
 import { useDb } from '@/store/db';
 import { useSettings } from '@/store/hooks';
 import { date, money, num, unitLabel } from '@/lib/format';
-import { cn, round2 } from '@/lib/utils';
+import { cn, round2, filled } from '@/lib/utils';
 import { paymentOf, refundedOf } from '@/lib/orders';
 import type { Order } from '@/lib/types';
 
@@ -413,8 +413,12 @@ function Sheet({ order }: { order: Order }) {
   const payRows: [string, ReactNode][] = awaiting
     ? [
         [t('recipient'), s.legalName],
-        [t('bank'), s.bankName],
-        [t('account'), <span className="font-semibold tracking-wide tabular-nums">{s.bankAccount}</span>],
+        ...(filled(s.bankAccount)
+          ? ([
+              [t('bank'), s.bankName],
+              [t('account'), <span className="font-semibold tracking-wide tabular-nums">{s.bankAccount}</span>],
+            ] as [string, ReactNode][])
+          : []),
         [t('reference'), <span className="font-bold tracking-wide text-brand-700">{order.number}</span>],
         [t('amount'), <span className="font-semibold">{money(net, lang)}</span>],
         [t('purpose'), t('purposeText', { n: order.number })],
@@ -445,12 +449,14 @@ function Sheet({ order }: { order: Order }) {
             <p>
               {s.address}, {s.city}, {t('country')}
             </p>
-            <p>
-              {t('pib')}: {s.pib} · {t('pdv')}: {s.pdv}
-            </p>
-            <p>
-              {t('account')}: {s.bankAccount} ({s.bankName})
-            </p>
+            {(filled(s.pib) || filled(s.pdv)) && (
+              <p>{[filled(s.pib) && `${t('pib')}: ${s.pib}`, filled(s.pdv) && `${t('pdv')}: ${s.pdv}`].filter(Boolean).join(' · ')}</p>
+            )}
+            {filled(s.bankAccount) && (
+              <p>
+                {t('account')}: {s.bankAccount} ({s.bankName})
+              </p>
+            )}
             <p>
               {t('tel')} {s.phone} · {s.email}
             </p>

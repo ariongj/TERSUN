@@ -297,7 +297,7 @@ export default function Inventory() {
                   </HintTh>
                   <HintTh hint={t('hint_available')}>{t('col_available')}</HintTh>
                   <HintTh hint={t('hint_incoming')}>{t('col_incoming')}</HintTh>
-                  <Th className="max-xl:hidden">{t('col_location')}</Th>
+                  <Th className="max-2xl:hidden">{t('col_location')}</Th>
                   <Th className="w-[1%]" />
                 </tr>
               </thead>
@@ -370,7 +370,7 @@ export default function Inventory() {
                           <span className="text-muted/60">—</span>
                         )}
                       </Td>
-                      <Td className="whitespace-nowrap text-[13px] text-ink-soft max-xl:hidden">
+                      <Td className="whitespace-nowrap text-[13px] text-ink-soft max-2xl:hidden">
                         {r.locationId ? (
                           <span className="inline-flex items-center gap-1.5">
                             <MapPin className="h-3.5 w-3.5 text-muted" />

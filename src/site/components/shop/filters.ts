@@ -20,6 +20,10 @@ export const sortToParam = (k: SortKey) => SORTS.find((s) => s.key === k)?.param
 
 const COLLATOR: Record<Lang, string> = { de: 'de', sq: 'sq', en: 'en' };
 
+type Wanted = Pick<Product, 'sold'> & Partial<Pick<Product, 'quoteOnly' | 'featured'>>;
+/** Most wanted first: the made-to-measure systems, then the accessories (which sell in far higher numbers). */
+export const byDemand = (a: Wanted, b: Wanted) => Number(!!b.quoteOnly) - Number(!!a.quoteOnly) || b.sold - a.sold || Number(!!b.featured) - Number(!!a.featured);
+
 export function sortProducts(list: Product[], sort: SortKey, name: (v: L10n) => string, lang: Lang) {
   const out = [...list];
   switch (sort) {
@@ -34,7 +38,7 @@ export function sortProducts(list: Product[], sort: SortKey, name: (v: L10n) => 
       return out.sort((a, b) => coll.compare(name(a.name), name(b.name)));
     }
     default:
-      return out.sort((a, b) => b.sold - a.sold || Number(b.featured) - Number(a.featured));
+      return out.sort(byDemand);
   }
 }
 

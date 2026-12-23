@@ -94,7 +94,7 @@ export const T = defineDict({
     saleTitle: 'Produkte në *ofertë*',
     saleSubtitle: 'Kurseni deri në {pct}% në produktet e zgjedhura — çmimet e ofertës vlejnë deri në shterim të stokut.',
     upTo: 'deri',
-    statProducts: 'produkte në ofertë',
+    statProducts: 'produkte gjithsej',
     statCategories: 'kategori',
     statSale: 'në ofertë',
     countOne: '{n} produkt',

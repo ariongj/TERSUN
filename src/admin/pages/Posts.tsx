@@ -114,7 +114,7 @@ const T = defineDict({
 });
 
 type Filter = 'all' | ContentState;
-const COLS = 'md:grid-cols-[72px_minmax(0,1fr)_128px_118px_104px_40px] lg:grid-cols-[72px_minmax(0,1fr)_128px_120px_118px_104px_40px]';
+const COLS = 'md:grid-cols-[72px_minmax(0,1fr)_128px_118px_104px_40px] 2xl:grid-cols-[72px_minmax(0,1fr)_128px_120px_118px_104px_40px]';
 const catKey = (tag: L10n) => slugify(tag.de) || '_';
 
 export default function Posts() {
@@ -244,7 +244,7 @@ export default function Posts() {
               <div className={cn('hidden items-center gap-4 border-b border-line bg-canvas/60 px-5 py-2 text-[12.5px] font-semibold text-muted md:grid', COLS)}>
                 <span className="col-span-2">{t('colPost')}</span>
                 <span>{t('colCategory')}</span>
-                <span className="hidden lg:block">{t('colAuthor')}</span>
+                <span className="hidden 2xl:block">{t('colAuthor')}</span>
                 <span>{t('colStatus')}</span>
                 <span>{t('colDate')}</span>
                 <span className="sr-only">{ta('actions')}</span>
@@ -270,14 +270,16 @@ export default function Posts() {
 
                       <div className="min-w-0">
                         <div className="flex min-w-0 items-center gap-2">
-                          <Link to={`/admin/savjeti/${p.id}`} onClick={(e) => e.stopPropagation()} className="truncate text-[14px] font-semibold text-ink hover:underline">
+                          <Link to={`/admin/savjeti/${p.id}`} onClick={(e) => e.stopPropagation()} className="line-clamp-2 text-[14px] font-semibold leading-snug text-ink hover:underline">
                             {l(p.title)}
                           </Link>
-                          <span className="hidden sm:inline-flex">
+                        </div>
+                        <div className="mt-0.5 flex min-w-0 items-center gap-2">
+                          <p className="truncate text-[12.5px] text-muted">{l(p.excerpt)}</p>
+                          <span className="hidden shrink-0 sm:inline-flex">
                             <LangDots value={[p.title, p.excerpt, p.body]} />
                           </span>
                         </div>
-                        <p className="mt-0.5 line-clamp-1 text-[12.5px] text-muted">{l(p.excerpt)}</p>
                       </div>
 
                       <span className="md:hidden" onClick={(e) => e.stopPropagation()}>
@@ -295,7 +297,7 @@ export default function Posts() {
                         <Folder className="h-3.5 w-3.5 shrink-0 text-muted" />
                         <span className="truncate">{l(p.tag) || t('uncategorized')}</span>
                       </span>
-                      <span className="hidden truncate text-[13px] text-ink-soft lg:block">{p.author}</span>
+                      <span className="hidden truncate text-[13px] text-ink-soft 2xl:block">{p.author}</span>
                       <span className="hidden md:block">
                         <StatusPill state={state} />
                       </span>

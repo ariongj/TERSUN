@@ -1,3 +1,4 @@
+import { brandNames, renewPosts, withServices } from '@/data/upgrade';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type {
@@ -733,8 +734,13 @@ export const useDb = create<DbStore>()(
       storage: createJSONStorage(() => safeStorage),
       partialize: (s) => Object.fromEntries(DATA_KEYS.map((k) => [k, s[k]])) as unknown as DbStore,
       // 104 → 105 keeps the visitor's demo data and only corrects what the earlier version stored wrongly or
-      // seeded with poor wording; any other schema change → start from fresh demo data.
-      migrate: (persisted, version) => (version === 104 && persisted ? (upgradeFrom104(persisted as DbStore) as DbStore) : (createSeed() as unknown as DbStore)),
+      // seeded with poor wording; 109 → 110 adds the services list and the longer articles where nobody edited them;
+      // any other schema change → start from fresh demo data.
+      migrate: (persisted, version) => {
+        const p = persisted as DbStore | undefined;
+        if (p && version === 109) return { ...p, posts: renewPosts(p.posts), settings: brandNames(p.settings), home: withServices(p.home), homeDraft: withServices(p.homeDraft), version: DB_VERSION };
+        return p && version === 104 ? upgradeFrom104(p) : (createSeed() as unknown as DbStore);
+      },
     },
   ),
 );

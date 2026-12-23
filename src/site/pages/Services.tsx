@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { ArrowRight, ArrowUpRight, CalendarCheck, Check, Hammer, MapPin, Phone, ShieldCheck } from 'lucide-react';
 import type { Category } from '@/lib/types';
+import { servicesSection } from '@/data/content';
 import { Accent, Accordion, Img, Reveal } from '@/components/ui/misc';
 import { Button } from '@/components/ui/Button';
 import { WhatsAppIcon } from '@/components/brand/Social';
@@ -76,24 +77,24 @@ const tri = (de: string, sq: string, en: string): Tri => ({ de, sq, en });
 const INCLUDED: Tri[][] = [
   [
     tri('Vor Ort innerhalb von 48 Stunden', 'Në adresë brenda 48 orëve', 'On site within 48 hours'),
-    tri('Lasermessung von Terrasse, Fassade und Anschlüssen', 'Matje me lazer e tarracës, fasadës dhe lidhjeve', 'Laser survey of terrace, façade and connections'),
+    tri('Aufmaß von Terrasse, Fassade und Anschlüssen', 'Matja e tarracës, fasadës dhe lidhjeve', 'Survey of terrace, façade and connections'),
     tri('Beratung zu Systemen, RAL-Farben und Tüchern', 'Këshillë për sistemet, ngjyrat RAL dhe shtofat', 'Advice on systems, RAL colours and fabrics'),
     tri('Präzises Angebot ohne Kaufverpflichtung', 'Ofertë e saktë pa detyrim blerjeje', 'A precise quote, no obligation'),
   ],
   [
     tri('3D-Visualisierung Ihrer Terrasse', 'Vizualizim 3D i tarracës suaj', '3D visualisation of your terrace'),
-    tri('Statik für Wind- und Schneelast', 'Llogaritje statike për erë dhe borë', 'Structural check for wind and snow load'),
+    tri('Ihre Maße, Ihre Farbe, bei Tag und Nacht', 'Masat dhe ngjyra juaj, ditën dhe natën', 'Your size and colour, by day and night'),
     tri('Lamellen, Glas und Seitenelemente kombinieren', 'Kombinim i lamelave, xhamit dhe elementeve anësore', 'Combine louvres, glass and side elements'),
-    tri('Unterstützung bei Genehmigungen', 'Ndihmë me lejet', 'Help with permits'),
+    tri('Angebot mit Bild und Maßen', 'Ofertë me pamje dhe masa', 'A quote with picture and dimensions'),
   ],
   [
     tri('Fertigung nach Maß aus pulverbeschichtetem Aluminium', 'Prodhim me masë nga alumin i lyer me pluhur', 'Made to measure in powder-coated aluminium'),
-    tri('Gehärtetes Sicherheitsglas', 'Xham sigurie i kalitur', 'Toughened safety glass'),
-    tri('Deutsche Motoren und Tücher', 'Motorë dhe shtofa gjermane', 'German motors and fabrics'),
+    tri('Sicherheitsglas oder Isolierglas', 'Xham sigurie ose termopan', 'Safety or insulated glass'),
+    tri('Becker-Motoren, Sattler-Tücher', 'Motorë Becker, shtofa Sattler', 'Becker motors, Sattler fabrics'),
     tri('Qualitätskontrolle vor der Auslieferung', 'Kontroll cilësie para dërgesës', 'Quality check before dispatch'),
   ],
   [
-    tri('Eigene, zertifizierte Montageteams', 'Ekipe tona të certifikuara montimi', 'Our own certified installation crews'),
+    tri('Eigene Montageteams', 'Ekipe tona montimi', 'Our own installation crews'),
     tri('Fundamente, Verankerung und Entwässerung', 'Themele, ankorim dhe kullim', 'Foundations, anchoring and drainage'),
     tri('Elektroanschluss und Inbetriebnahme', 'Lidhja elektrike dhe vënia në punë', 'Electrical connection and commissioning'),
     tri('Montage in ein bis drei Tagen', 'Montim për një deri në tre ditë', 'Installed in one to three days'),
@@ -128,13 +129,15 @@ export default function Services() {
   const l = useL();
   const settings = useSettings();
   const cats = useCategories();
-  const services = useHomeData('services');
+  const cms = useHomeData('services');
+  // (homepages saved before the services list existed do not have one yet)
+  const services = useMemo(() => cms ?? servicesSection().data, [cms]);
   const process = useHomeData('process');
   const stats = useHomeData('stats');
   const faq = useHomeData('faq');
   usePageTitle(ts('nav_services'));
 
-  const items = useMemo(() => services?.items ?? [], [services]);
+  const items = services.items;
   const related = useMemo(
     () => RELATED.map((slugs) => slugs.map((s) => cats.find((c) => c.slug === s)).filter(Boolean) as Category[]),
     [cats],
@@ -145,9 +148,9 @@ export default function Services() {
       <PageHero
         image="/images/hero/guillotine.webp"
         crumbs={[{ label: ts('nav_services') }]}
-        eyebrow={services ? l(services.eyebrow) : ts('nav_services')}
-        title={services ? l(services.title) : ts('nav_services')}
-        subtitle={services ? l(services.subtitle) : undefined}
+        eyebrow={l(services.eyebrow)}
+        title={l(services.title)}
+        subtitle={l(services.subtitle)}
       >
         <div className="mt-9 flex flex-wrap items-center gap-3">
           <Button size="lg" onClick={() => scrollToId('consultation')} iconRight={<ArrowRight className="h-4 w-4" />}>

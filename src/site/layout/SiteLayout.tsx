@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 import { LayoutDashboard } from 'lucide-react';
 import { Header } from './Header';
@@ -13,24 +13,40 @@ import { useCartCleanup, useSettings } from '@/store/hooks';
 import { ck } from '@/site/components/checkout/dict';
 import { useDb } from '@/store/db';
 import { useUi } from '@/store/ui';
+import { cn } from '@/lib/utils';
 import type { L10n, Lang } from '@/lib/types';
 
 function DemoBadge() {
   const t = useDict(site);
   const settings = useSettings();
   const { pathname } = useLocation();
+  // it introduces itself, then folds into a small round button so that it covers nothing
+  const [open, setOpen] = useState(true);
+  useEffect(() => {
+    if (!open) return;
+    const fold = () => window.scrollY > 60 && setOpen(false);
+    const id = setTimeout(() => setOpen(false), 5000);
+    window.addEventListener('scroll', fold, { passive: true });
+    return () => {
+      clearTimeout(id);
+      window.removeEventListener('scroll', fold);
+    };
+  }, [open]);
   // the 3D builder fills the screen with its own controls — keep the badge out of the way there
   if (!settings.demoBanner || pathname === '/3d') return null;
   return (
     <Link
       to="/admin"
-      className="group fixed bottom-4 left-4 z-30 flex items-center gap-2.5 rounded-full bg-ink/95 py-1.5 pl-1.5 pr-4 text-[12px] font-semibold text-paper shadow-xl ring-1 ring-white/10 transition-colors hover:bg-ink"
+      aria-label={`${t('demoBanner')} ${t('demoBannerCta')}`}
+      className="group fixed bottom-4 left-4 z-30 flex items-center rounded-full bg-ink/95 p-1.5 text-[12px] font-semibold text-paper shadow-xl ring-1 ring-white/10 transition-colors hover:bg-ink"
     >
       <span className="grid h-7 w-7 place-items-center rounded-full bg-brand-600">
         <LayoutDashboard className="h-3.5 w-3.5" />
       </span>
-      <span className="hidden sm:inline">{t('demoBanner')}</span>
-      <span className="text-brand-200 group-hover:text-white">{t('demoBannerCta')} →</span>
+      <span className={cn('flex gap-2.5 overflow-hidden whitespace-nowrap transition-[max-width,opacity,padding] duration-500 ease-out group-hover:max-w-[560px] group-hover:pl-2.5 group-hover:pr-2.5 group-hover:opacity-100 group-focus-visible:max-w-[560px] group-focus-visible:pl-2.5 group-focus-visible:pr-2.5 group-focus-visible:opacity-100', open ? 'max-w-[560px] pl-2.5 pr-2.5 opacity-100' : 'max-w-0 opacity-0')}>
+        <span className="hidden sm:inline">{t('demoBanner')}</span>
+        <span className="text-brand-200 group-hover:text-white">{t('demoBannerCta')} →</span>
+      </span>
     </Link>
   );
 }

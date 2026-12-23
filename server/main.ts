@@ -16,8 +16,9 @@ import { createInterface } from 'node:readline';
 import { useDb, type InquiryInput, type PlaceOrderInput } from '../src/store/db';
 import { cartKey } from '../src/store/ui';
 import { createSeed, DB_VERSION } from '../src/data/seed';
+import { renewPosts } from '../src/data/upgrade';
 import { newsletter, webOrder, webRequest } from '../src/lib/webActions';
-import type { Lang, Staff } from '../src/lib/types';
+import type { Lang, Post, Staff } from '../src/lib/types';
 import { canWriteKey, WHOLE_ID, type KeyChange, type SessionUser } from '../src/lib/sync/schema';
 import { Auth, COOKIE, Limiter, MIN_PASSWORD } from './auth';
 import { Store } from './store';
@@ -48,7 +49,11 @@ function firstStart() {
   }
   const stored = Number(store.value('version'));
   if (stored !== DB_VERSION) {
-    // the data is the company's: never replaced. Only the version mark moves on.
+    // the data is the company's: never replaced. Only the version mark moves on, and the demo articles that nobody
+    // has edited get their longer text.
+    const posts = (store.value('posts') as Post[]) ?? [];
+    const renewed = renewPosts(posts).filter((p, i) => p !== posts[i]);
+    if (renewed.length) store.apply([{ k: 'posts', up: renewed.map((p) => ({ id: p.id, d: p })) }], { user: null, system: true });
     store.apply([{ k: 'version', up: [{ id: WHOLE_ID, d: DB_VERSION }] }], { user: null, system: true });
   }
 

@@ -10,7 +10,7 @@ import { useSettings } from '@/store/hooks';
 import { zoneForCity } from '@/lib/pricing';
 import { dateTime, money, num, unitLabel } from '@/lib/format';
 import type { Order, OrderLine } from '@/lib/types';
-import { cn } from '@/lib/utils';
+import { cn, filled } from '@/lib/utils';
 import { usePageTitle } from '@/site/layout/SiteLayout';
 import { CheckoutSteps, TotalsRows, useCopy, useDiscountRows, useItemsLabel } from '@/site/components/checkout/parts';
 import { Confetti, SuccessCheck } from '@/site/components/checkout/Celebrate';
@@ -43,6 +43,7 @@ const T = defineDict({
     n3opt: 'Montage auf Wunsch',
     n3optText: 'Sie benötigen einen Monteur? Die Montage können Sie auch nachträglich hinzufügen — rufen Sie uns einfach unter {phone} an.',
     bankTitle: 'Überweisungsdaten',
+    bankLater: 'Wir teilen Ihnen die Kontoverbindung persönlich mit. Sie erreichen uns auch unter {phone}. Bitte geben Sie bei der Überweisung die Bestellnummer an.',
     bankText: 'Wir beginnen mit der Vorbereitung Ihrer Bestellung, sobald die Zahlung verbucht ist (in der Regel 1 Werktag). Bitte geben Sie unbedingt den Verwendungszweck an.',
     recipient: 'Empfänger',
     bank: 'Bank',
@@ -93,6 +94,7 @@ const T = defineDict({
     n3opt: 'Montim sipas dëshirës',
     n3optText: 'Ju duhet montim? Montimin mund ta shtoni edhe më vonë — na telefononi në {phone}.',
     bankTitle: 'Të dhënat për pagesë',
+    bankLater: 'Të dhënat e llogarisë jua japim personalisht. Mund të na telefononi edhe në {phone}. Te pagesa shënoni numrin e porosisë.',
     bankText: 'Porosinë e dërgojmë në përgatitje sapo të regjistrohet pagesa (zakonisht 1 ditë pune). Patjetër shënoni referencën.',
     recipient: 'Përfituesi',
     bank: 'Banka',
@@ -143,6 +145,7 @@ const T = defineDict({
     n3opt: 'Installation on request',
     n3optText: 'Need a fitter? You can add installation later — just call us on {phone}.',
     bankTitle: 'Bank transfer details',
+    bankLater: 'We will give you the account details personally. You can also call us on {phone}. Please quote the order number with your payment.',
     bankText: 'We start preparing your order as soon as the payment is registered (usually 1 working day). Please quote the reference.',
     recipient: 'Recipient',
     bank: 'Bank',
@@ -219,10 +222,10 @@ function BankBox({ order }: { order: Order }) {
   const lang = useLang();
   const settings = useSettings();
   const copy = useCopy();
+  const account = filled(settings.bankAccount); // not entered yet → never show a made-up number
   const rows: { label: string; value: string; copy?: boolean; strong?: boolean }[] = [
     { label: t('recipient'), value: settings.legalName },
-    { label: t('bank'), value: settings.bankName },
-    { label: t('account'), value: settings.bankAccount, copy: true, strong: true },
+    ...(account ? [{ label: t('bank'), value: settings.bankName }, { label: t('account'), value: account, copy: true, strong: true }] : []),
     { label: t('amount'), value: money(order.total, lang), strong: true },
     { label: t('reference'), value: order.number, copy: true, strong: true },
     { label: t('purpose'), value: t('purposeText', { n: order.number }) },
@@ -237,7 +240,7 @@ function BankBox({ order }: { order: Order }) {
           </span>
           <h2 className="font-display text-[26px] leading-tight text-white">{t('bankTitle')}</h2>
         </div>
-        <p className="mt-3 max-w-xl text-[14px] leading-relaxed text-paper/65">{t('bankText')}</p>
+        <p className="mt-3 max-w-xl text-[14px] leading-relaxed text-paper/65">{t(account ? 'bankText' : 'bankLater', { phone: settings.phone })}</p>
         <dl className="mt-6 grid gap-px overflow-hidden rounded-2xl bg-white/10 sm:grid-cols-2">
           {rows.map((r) => (
             <div key={r.label} className="flex items-center justify-between gap-3 bg-ink/80 px-4 py-3.5">

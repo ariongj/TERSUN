@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type ComponentType, type InputHTMLAttribute
 import { Label, Hint, Switch } from '@/components/ui/Field';
 import { useDict } from '@/i18n';
 import type { Settings } from '@/lib/types';
-import { cn } from '@/lib/utils';
+import { cn, isExample } from '@/lib/utils';
 import { T } from './i18n';
 
 /* ------------------------------------------------------------------ */
@@ -19,21 +19,7 @@ export interface SectionProps {
 /** Legacy section ids (SiteSections.tsx); the settings space uses model.ts. */
 export type SectionId = string;
 
-/* ------------------------------------------------------------------ */
-/* Demo placeholder detection ("Shembull" chip)                        */
-/* ------------------------------------------------------------------ */
-const SAMPLE_EXACT = ['+383 44 000 000', '+49 000 0000000', '81XXXXXX', '33XXXXXXX', 'XK05 XXXX XXXX XXXX XXXX'];
-const SAMPLE_PART = ['+383 44 000 000', '000 0000000'];
-
-/**
- * True when a contact/legal value is still a seeded demo placeholder.
- * A capital X counts as a placeholder digit unless it starts an Albanian word (Xh…, Xe…).
- */
-export function isExample(value?: string | null) {
-  const v = (value ?? '').trim();
-  if (!v) return false;
-  return SAMPLE_EXACT.includes(v) || SAMPLE_PART.some((p) => v.includes(p)) || /X(?![a-zçë])/.test(v);
-}
+export { isExample };
 
 export const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim());
 

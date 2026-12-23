@@ -1,4 +1,5 @@
 import type { CmsPage, Coupon, HomeSection, L10n, Post, Project, Settings } from '@/lib/types';
+import { ARTICLES } from './articles';
 import { DEFAULT_PRICE_FORMULA } from '@/lib/priceFormula';
 
 const T = (de: string, sq: string, en: string): L10n => ({ de, sq, en });
@@ -11,9 +12,9 @@ export const DEFAULT_SETTINGS: Settings = {
   legalName: 'TERSUN L.L.C.',
   tagline: T('Beyond Outdoor Living', 'Beyond Outdoor Living', 'Beyond Outdoor Living'),
   about: T(
-    'TERSUN entwickelt und montiert Premium-Systeme für das Leben im Freien – bioklimatische Pergolen, Glasdächer, Markisen, Glasschiebesysteme und ZIP-Screens. Aus Aluminium, mit deutschen Motoren und Stoffen, für Kunden in Europa und den USA.',
-    'TERSUN projekton dhe monton sisteme premium për jetën në natyrë – pergola bioklimatike, mbuloja xhami, tenda, sisteme xhami rrëshqitëse dhe perde Zip. Nga alumini, me motorë dhe pëlhura gjermane, për klientë në Evropë dhe SHBA.',
-    'TERSUN designs and installs premium outdoor-living systems – bioclimatic pergolas, glass roofs, awnings, sliding glass and ZIP screens. In aluminium, with German motors and fabrics, for clients across Europe and the USA.',
+    'TERSUN entwickelt und montiert Premium-Systeme für das Leben im Freien – bioklimatische Pergolen, Glasdächer, Markisen, Glasschiebesysteme und ZIP-Screens. Aus Aluminium, mit Becker-Motoren und Sattler-Stoffen, für Kunden in Europa und den USA.',
+    'TERSUN projekton dhe monton sisteme premium për jetën në natyrë – pergola bioklimatike, mbuloja xhami, tenda, sisteme xhami rrëshqitëse dhe perde Zip. Nga alumini, me motorë Becker dhe pëlhura Sattler, për klientë në Evropë dhe SHBA.',
+    'TERSUN designs and installs premium outdoor-living systems – bioclimatic pergolas, glass roofs, awnings, sliding glass and ZIP screens. In aluminium, with Becker motors and Sattler fabrics, for clients across Europe and the USA.',
   ),
   email: 'info@tersun.com',
   phone: '+383 49 934 107',
@@ -96,6 +97,78 @@ export const DEFAULT_SETTINGS: Settings = {
 /* ------------------------------------------------------------------ */
 /* Homepage sections — image-led, very little copy                     */
 /* ------------------------------------------------------------------ */
+/** What we do, in six steps: the list of the /services page (edited in the homepage editor; off on the homepage itself). */
+export const servicesSection = (): Extract<HomeSection, { type: 'services' }> => ({
+  id: 'services',
+  type: 'services',
+  enabled: false,
+  data: {
+    eyebrow: T('Leistungen', 'Shërbimet', 'Services'),
+    title: T('Alles aus *einer Hand*', 'Gjithçka nga *një ekip*', 'Everything from *one team*'),
+    subtitle: T(
+      'Von der ersten Beratung auf Ihrer Terrasse bis zur Wartung Jahre später.',
+      'Nga konsulta e parë në tarracën tuaj deri te mirëmbajtja vite më vonë.',
+      'From the first consultation on your terrace to maintenance years later.',
+    ),
+    items: [
+      {
+        image: '/images/misc/view.webp',
+        title: T('Beratung & Aufmaß', 'Konsulta dhe matja', 'Consultation & survey'),
+        text: T(
+          'Wir kommen zu Ihnen, sehen uns die Terrasse an und messen genau. Danach wissen Sie, welches System passt und was es kostet.',
+          'Vijmë te ju, e shohim tarracën dhe masim saktë. Pastaj e dini cili sistem ju përshtatet dhe sa kushton.',
+          'We come to you, look at the terrace and measure precisely. After that you know which system fits and what it costs.',
+        ),
+      },
+      {
+        image: '/images/misc/builder-day.webp',
+        title: T('Planung in 3D', 'Projektimi në 3D', '3D design'),
+        text: T(
+          'Sie sehen Ihr System in Ihren Maßen, bevor es gebaut wird: Farbe, Seiten, Licht, bei Tag und bei Nacht.',
+          'E shihni sistemin me masat tuaja para se të prodhohet: ngjyrën, anët dhe dritën, ditën dhe natën.',
+          'You see the system in your own size before it is built: colour, sides and light, by day and by night.',
+        ),
+      },
+      {
+        image: '/images/p/guillotine-1.webp',
+        title: T('Fertigung nach Maß', 'Prodhimi me masë', 'Made to measure'),
+        text: T(
+          'Jedes System entsteht nach Ihrem Aufmaß, aus werkseitig pulverbeschichtetem Aluminium. Die Fertigung dauert 3 bis 5 Wochen.',
+          'Çdo sistem prodhohet sipas masave tuaja, nga alumini i ngjyrosur me pluhur në fabrikë. Prodhimi zgjat 3 deri në 5 javë.',
+          'Every system is made to your measurements in factory powder-coated aluminium. Manufacturing takes 3 to 5 weeks.',
+        ),
+      },
+      {
+        image: '/images/p/glass-roof-2.webp',
+        title: T('Montage', 'Montimi', 'Installation'),
+        text: T(
+          'Unsere eigenen Teams montieren in 1 bis 3 Tagen, schließen alles an und zeigen Ihnen die Bedienung.',
+          'Ekipet tona e montojnë për 1 deri në 3 ditë, i lidhin të gjitha dhe jua tregojnë përdorimin.',
+          'Our own crews install it in 1 to 3 days, connect everything and show you how to use it.',
+        ),
+      },
+      {
+        image: '/images/misc/night.webp',
+        title: T('Licht, Wärme & Steuerung', 'Drita, ngrohja dhe komandimi', 'Light, heat & control'),
+        text: T(
+          'LED, Heizstrahler, Sensoren und Smart Home, gleich mitgeplant oder später ergänzt.',
+          'LED, ngrohës, sensorë dhe shtëpi e mençur, të planifikuara që në fillim ose të shtuara më vonë.',
+          'LED, heaters, sensors and smart home, planned from the start or added later.',
+        ),
+      },
+      {
+        image: '/images/p/slide-5.webp',
+        title: T('Wartung & Service', 'Mirëmbajtja dhe servisi', 'Maintenance & service'),
+        text: T(
+          'Auch nach der Montage sind wir da: Wir prüfen, reinigen und stellen nach, damit alles leise und dicht bleibt.',
+          'Jemi aty edhe pas montimit: kontrollojmë, pastrojmë dhe rregullojmë, që gjithçka të mbetet e qetë dhe e puthitur.',
+          'We are there after installation too: we check, clean and adjust so everything stays quiet and tight.',
+        ),
+      },
+    ],
+  },
+});
+
 export function buildHome(now = new Date()): HomeSection[] {
   const endsAt = new Date(now.getTime() + 12 * 86400000 + 5 * 3600000).toISOString();
   return [
@@ -232,6 +305,7 @@ export function buildHome(now = new Date()): HomeSection[] {
         ],
       },
     },
+    servicesSection(),
     {
       id: 'stats',
       type: 'stats',
@@ -546,45 +620,11 @@ export function buildPosts(now = new Date()): Post[] {
       slug: 'bioclimatic-vs-glass-roof',
       title: T('Bioklimatische Pergola oder Glasdach?', 'Pergolë bioklimatike apo mbulojë xhami?', 'Bioclimatic pergola or glass roof?'),
       excerpt: T('Zwei Wege zum Dach über der Terrasse – kurz verglichen.', 'Dy rrugë për një çati mbi tarracë – krahasim i shkurtër.', 'Two ways to roof your terrace – a quick comparison.'),
-      body: T(
-        `## Bioklimatisch
-- Lamellen öffnen sich für Luft und Licht
-- Ideal für heiße Sommer
-- Wasserdicht geschlossen
-
-## Glasdach
-- Volles Tageslicht, auch im Winter
-- Perfekt mit Slide-Wänden zum Wintergarten
-- Mit Aufglasmarkise gegen Hitze
-
-> Unsicher? Testen Sie beide im 3D-Builder.`,
-        `## Bioklimatike
-- Lamelat hapen për ajër dhe dritë
-- Ideale për verë të nxehtë
-- E papërshkueshme kur mbyllet
-
-## Mbulojë xhami
-- Dritë e plotë, edhe në dimër
-- E përsosur me mure Slide për kopsht dimëror
-- Me tendë mbi xham kundër nxehtësisë
-
-> Të pasigurt? Provoni të dyja në 3D Builder.`,
-        `## Bioclimatic
-- Louvres open for air and light
-- Ideal for hot summers
-- Watertight when closed
-
-## Glass roof
-- Full daylight, even in winter
-- Perfect with Slide walls as a winter garden
-- With a glass roof awning against the heat
-
-> Not sure? Try both in the 3D Builder.`,
-      ),
+      body: ARTICLES['post-bioclimatic'].body,
       cover: '/images/p/bioclimatic-1.webp',
       tag: T('Ratgeber', 'Udhëzues', 'Guide'),
       author: 'TERSUN Studio',
-      readMinutes: 3,
+      readMinutes: ARTICLES['post-bioclimatic'].readMinutes,
       publishedAt: d(6),
       published: true,
     },
@@ -593,27 +633,11 @@ export function buildPosts(now = new Date()): Post[] {
       slug: 'zip-screen-explained',
       title: T('ZIP-Screen: warum der Reißverschluss zählt', 'Perde Zip: pse zinxhiri ka rëndësi', 'ZIP screens: why the zip matters'),
       excerpt: T('Straff bei Wind, dicht gegen Insekten.', 'E tendosur në erë, e mbyllur për insektet.', 'Taut in the wind, sealed against insects.'),
-      body: T(
-        `Beim ZIP-Screen ist das Tuch seitlich mit einem Reißverschluss in der Führungsschiene gehalten. Das Ergebnis: **keine Spalten**, kein Flattern, kein Insekt.
-
-- Sattler-Tuch, 5 Jahre Garantie
-- Bis 5 m Breite
-- Optional Windsensor`,
-        `Te perdja Zip, pëlhura mbahet anash me zinxhir në shinë. Rezultati: **pa hapësira**, pa valëvitje, pa insekte.
-
-- Shtof Sattler, 5 vite garanci
-- Deri 5 m gjerësi
-- Opsionalisht sensor ere`,
-        `With a ZIP screen the fabric is held in the side rails by a zip. The result: **no gaps**, no flapping, no insects.
-
-- Sattler fabric, 5-year warranty
-- Up to 5 m wide
-- Optional wind sensor`,
-      ),
+      body: ARTICLES['post-zip'].body,
       cover: '/images/p/zip-2.webp',
       tag: T('Technik', 'Teknikë', 'Technology'),
       author: 'TERSUN Studio',
-      readMinutes: 2,
+      readMinutes: ARTICLES['post-zip'].readMinutes,
       publishedAt: d(19),
       published: true,
     },
@@ -622,36 +646,11 @@ export function buildPosts(now = new Date()): Post[] {
       slug: 'terrace-all-year',
       title: T('Die Terrasse das ganze Jahr nutzen', 'Tarraca gjatë gjithë vitit', 'Use your terrace all year'),
       excerpt: T('Glas, Wärme und Licht für die kalten Monate.', 'Xham, ngrohje dhe dritë për muajt e ftohtë.', 'Glass, heat and light for the cold months.'),
-      body: T(
-        `## Schließen
-Guillotine oder Slide verwandeln jedes Dach in einen Wintergarten.
-
-## Wärmen
-Ein Infrarot-Heizstrahler ist in Sekunden warm.
-
-## Beleuchten
-Warmweiße LED in Rahmen und Lamellen.`,
-        `## Mbyllni
-Guillotine ose Slide e kthejnë çdo çati në kopsht dimëror.
-
-## Ngrohni
-Një ngrohës infra të kuqe ngrohet për sekonda.
-
-## Ndriçoni
-LED e bardhë e ngrohtë në profil dhe lamela.`,
-        `## Close
-Guillotine or Slide turn any roof into a winter garden.
-
-## Warm
-An infrared heater is warm in seconds.
-
-## Light
-Warm-white LED in the frame and louvres.`,
-      ),
+      body: ARTICLES['post-winter'].body,
       cover: '/images/p/slide-4.webp',
       tag: T('Inspiration', 'Frymëzim', 'Inspiration'),
       author: 'TERSUN Studio',
-      readMinutes: 2,
+      readMinutes: ARTICLES['post-winter'].readMinutes,
       publishedAt: d(41),
       published: true,
     },
