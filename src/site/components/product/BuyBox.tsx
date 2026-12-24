@@ -81,7 +81,7 @@ export function BuyBox({ cfg, category, onAdd, onQuote, ctaRef }: { cfg: Configu
       )}
 
       <HelpLine />
-      <TrustRow warrantyYears={p.warrantyYears} />
+      <TrustRow warrantyYears={p.warrantyYears} toMeasure={p.quoteOnly} />
     </div>
   );
 }
@@ -388,7 +388,7 @@ function HelpLine() {
   );
 }
 
-function TrustRow({ warrantyYears }: { warrantyYears?: number }) {
+function TrustRow({ warrantyYears, toMeasure }: { warrantyYears?: number; toMeasure?: boolean }) {
   const t = useDict(PD);
   const lang = useLang();
   const settings = useSettings();
@@ -398,8 +398,9 @@ function TrustRow({ warrantyYears }: { warrantyYears?: number }) {
     warrantyYears
       ? { icon: ShieldCheck, title: t('trust_warranty', { n: warrantyYears }), text: t('trust_warrantyText') }
       : { icon: ShieldCheck, title: t('trust_bank'), text: t('trust_bankText') },
-    { icon: Truck, title: t('trust_delivery'), text: freeFrom != null ? t('trust_deliveryText', { amount: money(freeFrom, lang, { decimals: false }) }) : t('trust_deliveryTextPlain') },
-    settings.payments.cod ? { icon: Banknote, title: t('trust_cod'), text: t('trust_codText') } : { icon: CreditCard, title: t('trust_bank'), text: t('trust_bankText') },
+    // systems are fitted by us and paid in two steps; delivery fees and cash on delivery are for the accessories
+    toMeasure ? { icon: Wrench, title: t('trust_fit'), text: t('trust_fitText') } : { icon: Truck, title: t('trust_delivery'), text: freeFrom != null ? t('trust_deliveryText', { amount: money(freeFrom, lang, { decimals: false }) }) : t('trust_deliveryTextPlain') },
+    toMeasure ? { icon: Banknote, title: t('trust_steps'), text: t('trust_stepsText') } : settings.payments.cod ? { icon: Banknote, title: t('trust_cod'), text: t('trust_codText') } : { icon: CreditCard, title: t('trust_bank'), text: t('trust_bankText') },
   ];
   return (
     <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-line ring-1 ring-line">

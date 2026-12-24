@@ -32,6 +32,7 @@ import { AllHeader, CategoryBanner, CategoryChips, shopHref } from '@/site/compo
 import { FilterPanel } from '@/site/components/shop/FilterPanel';
 import { DensityToggle, FilterButton, FilterPills, SortSelect, type Pill } from '@/site/components/shop/Toolbar';
 import { HelpBand } from '@/site/components/shop/HelpBand';
+import { CategoryGuide } from '@/site/components/shop/CategoryGuide';
 import { Link } from 'react-router';
 import { useDb } from '@/store/db';
 import { collectionProducts } from '@/lib/collections';
@@ -317,6 +318,7 @@ function ShopView({ slug }: { slug?: string }) {
       </section>
 
       {!slug && <CollectionLinks />}
+      {category && !sale && nActive === 0 && <CategoryGuide category={category} products={scope} />}
       <HelpBand />
 
       {/* Mobile filter drawer */}

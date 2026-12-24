@@ -259,7 +259,7 @@ export default function Contact() {
 
       {/* FAQ */}
       {faq && faq.data.items.length > 0 && (
-        <section className="py-20 sm:py-28">
+        <section id="faq" className="scroll-mt-20 py-20 sm:py-28">
           <div className="container-x grid gap-12 lg:grid-cols-[1fr_1.35fr] lg:gap-20">
             <Reveal>
               <SectionHeading eyebrow={l(faq.data.eyebrow)} title={l(faq.data.title)} />

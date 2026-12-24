@@ -54,7 +54,7 @@ export function ProductCard({ product, className, priority }: { product: Product
             <Img src={product.images[1]} small alt="" className="absolute inset-0 h-full w-full object-cover opacity-0! transition-opacity duration-700 group-hover:opacity-100!" />
           )}
         </Link>
-        <ProductBadges product={product} className="pointer-events-none absolute left-3 top-3" />
+        <ProductBadges product={product} className="pointer-events-none absolute left-3 right-14 top-3" />
         <button
           type="button"
           onClick={() => toggleWishlist(product.id)}

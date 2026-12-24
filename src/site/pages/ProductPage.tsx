@@ -24,6 +24,7 @@ import { BuyBox } from '@/site/components/product/BuyBox';
 import { DetailTabs } from '@/site/components/product/DetailTabs';
 import { StickyBar } from '@/site/components/product/StickyBar';
 import { ProductRail } from '@/site/components/product/ProductRail';
+import { GUIDES } from '@/data/guides';
 import { sizeOf } from '@/lib/imageSize';
 
 export default function ProductPage() {
@@ -93,6 +94,12 @@ function ProductView({ product }: { product: Product }) {
     () => all.filter((p) => p.categoryId === product.categoryId && p.id !== product.id).sort((a, b) => Number(b.featured) - Number(a.featured) || b.sold - a.sold).slice(0, 10),
     [all, product.categoryId, product.id],
   );
+  // what it is usually combined with; too few neighbours in the category for a row of their own join it
+  const goesWith = useMemo(() => {
+    const slugs = GUIDES[category?.slug ?? '']?.goesWith ?? [];
+    const picks = slugs.map((s) => all.find((p) => p.slug === s)).filter((p): p is Product => !!p && p.id !== product.id);
+    return picks.length ? [...(related.length < 3 ? related : []), ...picks].slice(0, 8) : [];
+  }, [all, related, category?.slug, product.id]);
   const recent = useMemo(
     () => recentAtMount.filter((id) => id !== product.id).map((id) => all.find((p) => p.id === id)).filter((p): p is Product => !!p).slice(0, 10),
     [recentAtMount, all, product.id],
@@ -148,7 +155,7 @@ function ProductView({ product }: { product: Product }) {
         className="mt-24 sm:mt-32"
         eyebrow={t('relatedEyebrow')}
         title={t('relatedTitle')}
-        products={related}
+        products={goesWith.length && related.length < 3 ? [] : related}
         action={
           category && (
             <ButtonLink to={`/shop/${category.slug}`} variant="outline" size="sm" iconRight={<ArrowRight className="h-4 w-4" />} className="hidden sm:inline-flex">
@@ -157,6 +164,7 @@ function ProductView({ product }: { product: Product }) {
           )
         }
       />
+      <ProductRail className="mt-20 sm:mt-28" eyebrow={t('goesEyebrow')} title={t('goesTitle')} products={goesWith} />
       <ProductRail className="mt-20 sm:mt-28" eyebrow={t('recentEyebrow')} title={t('recentTitle')} products={recent} />
 
       <StickyBar cfg={cfg} visible={sticky} onAdd={add} onQuote={() => setQuoteOpen(true)} />

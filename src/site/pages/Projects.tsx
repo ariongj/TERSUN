@@ -120,7 +120,7 @@ function ProjectTile({ project: p, size, onOpen, eager }: { project: Project; si
       <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-5 sm:p-6">
         <div className="flex flex-wrap gap-1.5">
           {p.tags.map((tg, k) => (
-            <span key={k} className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white ring-1 ring-white/10 backdrop-blur-md">
+            <span key={k} className="rounded-full bg-ink/60 px-2.5 py-1 text-[11px] font-semibold text-white ring-1 ring-white/15">
               {l(tg)}
             </span>
           ))}

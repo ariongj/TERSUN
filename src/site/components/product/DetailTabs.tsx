@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
-import { Banknote, CalendarCheck, Clock, Hammer, MapPin, Ruler, ShieldCheck, Store, Truck, Wrench } from 'lucide-react';
+import { Banknote, CalendarCheck, Clock, FileText, Hammer, MapPin, Ruler, ShieldCheck, Store, Truck, Wrench } from 'lucide-react';
 import type { Category, Product } from '@/lib/types';
 import { Img, Tabs } from '@/components/ui/misc';
 import { useDict, useL, useLang } from '@/i18n';
@@ -31,7 +32,7 @@ export function DetailTabs({ product, category }: { product: Product; category?:
         <motion.div key={tab} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }} className="pt-8 sm:pt-10">
           {tab === 'desc' && <Description product={product} />}
           {tab === 'specs' && <Specs product={product} category={category} />}
-          {tab === 'shipping' && <Shipping product={product} />}
+          {tab === 'shipping' && (product.quoteOnly ? <Plan product={product} /> : <Shipping product={product} />)}
         </motion.div>
       </AnimatePresence>
     </section>
@@ -134,6 +135,60 @@ function Specs({ product: p, category }: { product: Product; category?: Category
           </div>
         ))}
       </dl>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/** Made-to-measure systems are not shipped by zone: the way from the survey to the handover, and how it is paid. */
+function Plan({ product: p }: { product: Product }) {
+  const t = useDict(PD);
+  const steps = [
+    { icon: Ruler, title: t('plan1'), value: t('plan1v') },
+    { icon: FileText, title: t('plan2'), value: t('plan2v') },
+    ...(p.leadDays ? [{ icon: Clock, title: t('plan3'), value: t('plan3v', { n: p.leadDays }) }] : []),
+    { icon: Wrench, title: t('plan4'), value: t('plan4v') },
+  ];
+  return (
+    <div>
+      <h3 className="display text-[26px] leading-tight text-ink sm:text-[30px]">{t('planTitle')}</h3>
+      <ol className={cn('mt-6 grid gap-px overflow-hidden rounded-3xl bg-line ring-1 ring-line sm:grid-cols-2', steps.length === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3')}>
+        {steps.map((s, i) => {
+          const Icon = s.icon;
+          return (
+            <li key={s.title} className="flex items-center gap-4 bg-white p-5 sm:block sm:p-6">
+              <span className="flex items-center justify-between">
+                <span className="grid h-11 w-11 place-items-center rounded-full bg-brand-600 text-white">
+                  <Icon className="h-5 w-5" />
+                </span>
+                <span className="display hidden text-[22px] text-ink/25 sm:block">{i + 1}</span>
+              </span>
+              <span className="block sm:mt-5">
+                <span className="block text-[15px] font-bold text-ink">{s.title}</span>
+                <span className="mt-0.5 block text-[14px] text-muted">{s.value}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <div className="flex gap-4 rounded-3xl bg-white p-5 ring-1 ring-line sm:p-6">
+          <Banknote className="mt-0.5 h-5 w-5 shrink-0 text-brand-600" />
+          <div>
+            <div className="text-[15px] font-bold text-ink">{t('trust_steps')}</div>
+            <p className="mt-1 text-[14px] leading-relaxed text-muted">{t('trust_stepsText')}. {t('installIncluded')}</p>
+          </div>
+        </div>
+        <div className="flex gap-4 rounded-3xl bg-white p-5 ring-1 ring-line sm:p-6">
+          <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-brand-600" />
+          <div>
+            <p className="text-[14px] leading-relaxed text-muted">{t('plan_where')}</p>
+            <Link to="/page/delivery-installation" className="link-u mt-2 inline-block text-[14px] font-semibold text-ink">
+              {t('plan_more')}
+            </Link>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

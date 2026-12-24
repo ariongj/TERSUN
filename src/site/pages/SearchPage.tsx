@@ -1,7 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { ArrowRight, ArrowUpRight, ChevronDown, Phone, Search, SearchX, Sparkles, X } from 'lucide-react';
-import type { Product } from '@/lib/types';
+import { ArrowRight, ArrowUpRight, ChevronDown, FileText, Phone, Search, SearchX, Sparkles, X } from 'lucide-react';
+import type { CmsPage, L10n, Post, Product } from '@/lib/types';
 import { Accent, Img } from '@/components/ui/misc';
 import { ButtonLink } from '@/components/ui/Button';
 import { Breadcrumbs } from '@/site/components/SectionHeading';
@@ -12,7 +12,9 @@ import { CtaBand } from '@/site/components/utility/CtaBand';
 import { POPULAR_SEARCHES, diverseBestsellers, pluralOne } from '@/site/components/utility/shared';
 import { defineDict, useDict, useL, useLang } from '@/i18n';
 import { useActiveProducts, useCategories, useSettings } from '@/store/hooks';
-import { searchProducts } from '@/lib/search';
+import { fold, searchProducts } from '@/lib/search';
+import { isListed, usePublishedPosts } from '@/site/components/content/posts';
+import { useDb } from '@/store/db';
 import { basePrice } from '@/lib/pricing';
 import { cn } from '@/lib/utils';
 
@@ -47,9 +49,11 @@ const T = defineDict({
     tryPopular: 'Versuchen Sie eine dieser beliebten Suchen',
     bestsellers: 'Von Kunden am häufigsten *gewählt*',
     related: 'Das könnte Sie *auch interessieren*',
+    reading: 'Artikel und *Informationen*',
+    page: 'Information',
     customEyebrow: 'Maßanfertigung',
     customTitle: 'Nicht die *passende Lösung* gefunden?',
-    customText: 'Jedes System fertigen wir exakt nach Maß Ihrer Terrasse. Beschreiben Sie uns Ihr Projekt, und wir senden Ihnen innerhalb von 24 Stunden ein Angebot.',
+    customText: 'Jedes System fertigen wir exakt nach Maß Ihrer Terrasse. Beschreiben Sie uns Ihr Projekt, und wir senden Ihnen innerhalb von 48 Stunden ein Angebot.',
     customCta: 'Angebot anfordern',
   },
   sq: {
@@ -82,9 +86,11 @@ const T = defineDict({
     tryPopular: 'Provoni një nga kërkimet popullore',
     bestsellers: 'Klientët më shpesh *zgjedhin*',
     related: 'Mund t’ju *interesojë* edhe',
+    reading: 'Këshilla dhe *informacione*',
+    page: 'Informacion',
     customEyebrow: 'Punim me porosi',
     customTitle: 'Nuk e gjetët *zgjidhjen e duhur*?',
-    customText: 'Çdo sistem e prodhojmë sipas masës së tarracës suaj. Na tregoni për projektin dhe do t’ju dërgojmë ofertë brenda 24 orëve.',
+    customText: 'Çdo sistem e prodhojmë sipas masës së tarracës suaj. Na tregoni për projektin dhe do t’ju dërgojmë ofertë brenda 48 orëve.',
     customCta: 'Kërkoni ofertë',
   },
   en: {
@@ -117,9 +123,11 @@ const T = defineDict({
     tryPopular: 'Try one of these popular searches',
     bestsellers: 'Customer *favourites*',
     related: 'You may *also like*',
+    reading: 'Articles and *information*',
+    page: 'Information',
     customEyebrow: 'Made to measure',
     customTitle: 'Haven’t found the *right fit*?',
-    customText: 'We build every system to the exact size of your terrace. Tell us about your project and we’ll send a quote within 24 hours.',
+    customText: 'We build every system to the exact size of your terrace. Tell us about your project and we’ll send a quote within 48 hours.',
     customCta: 'Request a quote',
   },
 });
@@ -176,6 +184,8 @@ export default function SearchPage() {
   const lang = useLang();
   const settings = useSettings();
   const products = useActiveProducts();
+  const posts: Post[] = usePublishedPosts();
+  const pages: CmsPage[] = useDb((s) => s.pages);
   const cats = useCategories();
   const { value, setValue, urlQ } = useQueryParam();
   const input = useRef<HTMLInputElement>(null);
@@ -212,6 +222,24 @@ export default function SearchPage() {
     const catIds = new Set(results.map((p) => p.categoryId));
     return products.filter((p) => catIds.has(p.categoryId) && !ids.has(p.id)).sort((a, b) => b.sold - a.sold).slice(0, 4);
   }, [results, products]);
+
+  // the same words in the advice articles and information pages (every word must occur)
+  const reading = useMemo(() => {
+    const words = fold(q).split(/\s+/).filter((w) => w.length > 1);
+    if (!words.length) return [];
+    const hit = (...texts: L10n[]) => {
+      const title = ` ${fold(l(texts[0]))}`;
+      const all = ` ${fold(texts.map((x) => l(x)).join(' ').replace(/[^\p{L}\p{N}]+/gu, ' '))}`;
+      return words.every((w) => all.includes(` ${w}`)) ? 1 + Number(words.every((w) => title.includes(` ${w}`))) : 0;
+    };
+    return [
+      ...posts.map((p) => ({ id: p.id, to: `/journal/${p.slug}`, image: p.cover, kind: l(p.tag), title: l(p.title), text: l(p.excerpt), rank: hit(p.title, p.excerpt, p.tag, p.body) })),
+      ...pages.filter((p) => isListed(p)).map((p) => ({ id: p.id, to: `/page/${p.slug}`, image: '', kind: t('page'), title: l(p.title), text: '', rank: hit(p.title, p.body) })),
+    ]
+      .filter((x) => x.rank > 0)
+      .sort((a, b) => b.rank - a.rank)
+      .slice(0, 4);
+  }, [q, posts, pages, l, t]);
 
   const count = (n: number, one: 'resultOne' | 'productOne', many: 'resultMany' | 'productMany') => t(pluralOne(n, lang) ? one : many, { n });
 
@@ -284,7 +312,7 @@ export default function SearchPage() {
             <p className="min-w-0 text-[15px] text-muted [overflow-wrap:anywhere]" aria-live="polite">
               {hasQuery ? (
                 <>
-                  <span className="font-bold text-ink">{count(results.length, 'resultOne', 'resultMany')}</span> {t('forQuery', { q: shownQ })}
+                  <span className="font-bold text-ink">{count(results.length + reading.length, 'resultOne', 'resultMany')}</span> {t('forQuery', { q: shownQ })}
                 </>
               ) : (
                 t('startCount', { count: count(products.length, 'productOne', 'productMany') })
@@ -341,6 +369,29 @@ export default function SearchPage() {
           </>
         )}
 
+        {reading.length > 0 && (
+          <section className={cn('border-line', noResults ? 'mb-16' : 'mt-16 border-t pt-12 sm:mt-20 sm:pt-16')}>
+            <h2 className="display mb-6 text-[30px] leading-[1.05] text-ink sm:mb-8 sm:text-[40px]">
+              <Accent text={t('reading')} />
+            </h2>
+            <div className="grid gap-3 md:grid-cols-2">
+              {reading.map((x) => (
+                <Link key={x.id} to={x.to} className="group flex items-center gap-4 rounded-3xl bg-white p-3 pr-5 ring-1 ring-line transition-shadow hover:shadow-[0_24px_50px_-34px_rgba(28,26,23,0.5)]">
+                  <span className="grid h-24 w-28 shrink-0 place-items-center overflow-hidden rounded-2xl bg-sand text-brand-700">
+                    {x.image ? <Img src={x.image} small alt="" className="h-full w-full object-cover" /> : <FileText className="h-6 w-6" />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[11px] font-bold uppercase tracking-[0.16em] text-muted">{x.kind}</span>
+                    <span className="display mt-1 block text-[20px] leading-tight text-ink group-hover:text-brand-700">{x.title}</span>
+                    {x.text && <span className="mt-1 line-clamp-1 text-[13.5px] text-muted">{x.text}</span>}
+                  </span>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-muted transition-transform group-hover:translate-x-1" />
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
         {related.length > 0 && (
           <section className="mt-16 border-t border-line pt-12 sm:mt-20 sm:pt-16">
             <h2 className="display mb-8 text-[30px] leading-[1.05] text-ink sm:text-[40px]">
@@ -350,7 +401,7 @@ export default function SearchPage() {
           </section>
         )}
 
-        {noResults && (
+        {noResults && !reading.length && (
           <div className="grid items-start gap-8 lg:grid-cols-12 lg:gap-12">
             <div className="animate-fade-up lg:col-span-5">
               <span className="grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 text-brand-700">

@@ -45,6 +45,7 @@ const H = defineDict({
     readMore: 'Lesen',
     minRead: '{n} Min. Lesezeit',
     allPosts: 'Alle Ratgeber',
+    allQuestions: 'Alle {n} Fragen ansehen',
     helpTitle: 'Keine Antwort gefunden?',
     helpText: 'Rufen Sie uns an oder schreiben Sie uns — wir antworten noch am selben Tag.',
     follow: 'Folgen Sie uns',
@@ -72,6 +73,7 @@ const H = defineDict({
     readMore: 'Lexo',
     minRead: '{n} min lexim',
     allPosts: 'Të gjitha këshillat',
+    allQuestions: 'Shikoni të {n} pyetjet',
     helpTitle: 'Nuk e gjetët përgjigjen?',
     helpText: 'Na telefononi ose na shkruani — përgjigjemi të njëjtën ditë.',
     follow: 'Na ndiqni',
@@ -99,6 +101,7 @@ const H = defineDict({
     readMore: 'Read',
     minRead: '{n} min read',
     allPosts: 'All advice',
+    allQuestions: 'See all {n} questions',
     helpTitle: 'Didn’t find your answer?',
     helpText: 'Call us or send a message — we reply the same day.',
     follow: 'Follow us',
@@ -508,7 +511,7 @@ export function ProjectsSection({ data }: { data: DataOf<'projects'> }) {
               <div className="absolute inset-x-0 bottom-0 p-6 sm:p-8">
                 <div className="flex flex-wrap gap-1.5">
                   {p.tags.map((tg, k) => (
-                    <span key={k} className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur">
+                    <span key={k} className="rounded-full bg-ink/60 px-2.5 py-1 text-[11px] font-semibold text-white">
                       {l(tg)}
                     </span>
                   ))}
@@ -608,6 +611,8 @@ export function BlogSection({ data }: { data: DataOf<'blog'> }) {
 }
 
 /* ------------------------------------------------------------------ */
+const FAQ_ON_HOME = 6;
+
 export function FaqSection({ data }: { data: DataOf<'faq'> }) {
   const l = useL();
   const h = useDict(H);
@@ -632,7 +637,12 @@ export function FaqSection({ data }: { data: DataOf<'faq'> }) {
           </div>
         </Reveal>
         <Reveal delay={120}>
-          <Accordion items={data.items.map((it) => ({ title: l(it.q), content: l(it.a) }))} />
+          <Accordion items={data.items.slice(0, FAQ_ON_HOME).map((it) => ({ title: l(it.q), content: l(it.a) }))} />
+          {data.items.length > FAQ_ON_HOME && (
+            <Link to="/contact#faq" className="group mt-6 inline-flex items-center gap-1.5 text-[15px] font-semibold text-ink hover:text-brand-700">
+              {h('allQuestions', { n: data.items.length })} <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </Link>
+          )}
         </Reveal>
       </div>
     </section>

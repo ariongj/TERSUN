@@ -1,5 +1,6 @@
 import type { CmsPage, Coupon, HomeSection, L10n, Post, Project, Settings } from '@/lib/types';
 import { ARTICLES } from './articles';
+import { FAQ_ITEMS, INFO_PAGES } from './info';
 import { DEFAULT_PRICE_FORMULA } from '@/lib/priceFormula';
 
 const T = (de: string, sq: string, en: string): L10n => ({ de, sq, en });
@@ -169,6 +170,17 @@ export const servicesSection = (): Extract<HomeSection, { type: 'services' }> =>
   },
 });
 
+/** The advice articles on the homepage. */
+export const blogSection = (): Extract<HomeSection, { type: 'blog' }> => ({
+  id: 'blog',
+  type: 'blog',
+  enabled: true,
+  data: {
+    eyebrow: T('Ratgeber', 'Këshilla', 'Advice'),
+    title: T('Gut zu wissen, *bevor Sie bauen*', 'Mirë të dihet *para se të ndërtoni*', 'Good to know *before you build*'),
+  },
+});
+
 export function buildHome(now = new Date()): HomeSection[] {
   const endsAt = new Date(now.getTime() + 12 * 86400000 + 5 * 3600000).toISOString();
   return [
@@ -321,6 +333,7 @@ export function buildHome(now = new Date()): HomeSection[] {
         ],
       },
     },
+    blogSection(),
     {
       id: 'faq',
       type: 'faq',
@@ -328,28 +341,7 @@ export function buildHome(now = new Date()): HomeSection[] {
       data: {
         eyebrow: T('FAQ', 'Pyetje', 'FAQ'),
         title: T('Kurz gefragt', 'Pyetje të shpejta', 'Quick answers'),
-        items: [
-          {
-            q: T('Wie lange dauert es bis zur Montage?', 'Sa zgjat deri te montimi?', 'How long until installation?'),
-            a: T('In der Regel 3–6 Wochen nach dem Aufmaß.', 'Zakonisht 3–6 javë pas matjes.', 'Usually 3–6 weeks after the survey.'),
-          },
-          {
-            q: T('Montieren Sie auch in Deutschland und den USA?', 'A montoni edhe në Gjermani dhe SHBA?', 'Do you install in Germany and the USA?'),
-            a: T('Ja – mit eigenen Teams in Europa und Partnern in den USA.', 'Po – me ekipe tona në Evropë dhe partnerë në SHBA.', 'Yes – with our own crews in Europe and partners in the USA.'),
-          },
-          {
-            q: T('Ist die bioklimatische Pergola wasserdicht?', 'A është pergola bioklimatike e papërshkueshme nga uji?', 'Is the bioclimatic pergola watertight?'),
-            a: T('Ja. Geschlossen läuft das Wasser verdeckt durch die Pfosten ab.', 'Po. E mbyllur, uji largohet i fshehur përmes shtyllave.', 'Yes. When closed, water drains invisibly through the posts.'),
-          },
-          {
-            q: T('Welche Farben gibt es?', 'Cilat ngjyra ka?', 'Which colours are available?'),
-            a: T('Anthrazit RAL 7016 als Standard – jede RAL-Farbe auf Anfrage.', 'Antracit RAL 7016 standard – çdo ngjyrë RAL sipas kërkesës.', 'Anthracite RAL 7016 as standard – any RAL colour on request.'),
-          },
-          {
-            q: T('Was kostet ein System?', 'Sa kushton një sistem?', 'What does a system cost?'),
-            a: T('Jedes System wird nach Maß gefertigt. Gestalten Sie es im 3D-Builder und erhalten Sie ein Angebot innerhalb von 48 Stunden.', 'Çdo sistem prodhohet me masë. Krijojeni në 3D Builder dhe merrni ofertë brenda 48 orëve.', 'Every system is made to measure. Design it in the 3D Builder and get a quote within 48 hours.'),
-          },
-        ],
+        items: FAQ_ITEMS,
       },
     },
     {
@@ -480,47 +472,7 @@ export function buildPages(now = new Date()): CmsPage[] {
       id: 'pg-delivery',
       slug: 'delivery-installation',
       title: T('Lieferung & Montage', 'Dërgesa & montimi', 'Delivery & installation'),
-      body: T(
-        `## Systeme
-Alle Systeme werden nach Maß gefertigt und von unseren eigenen Teams montiert – in Kosovo, Albanien, Nordmazedonien und der EU. In den USA arbeiten wir mit zertifizierten Partnern.
-
-- Aufmaß vor Ort: kostenlos
-- Fertigung: 3–5 Wochen
-- Montage: 1–3 Tage
-
-## Zubehör
-- Kosovo: 1–2 Tage, kostenlos
-- Albanien & Nordmazedonien: 2–4 Tage, 15 €
-- EU / DACH: 4–7 Tage, 35 €
-
-Ab 250 € liefern wir **kostenlos**.`,
-        `## Sistemet
-Të gjitha sistemet prodhohen me masë dhe montohen nga ekipet tona – në Kosovë, Shqipëri, Maqedoni të Veriut dhe BE. Në SHBA punojmë me partnerë të certifikuar.
-
-- Matja në vend: falas
-- Prodhimi: 3–5 javë
-- Montimi: 1–3 ditë
-
-## Aksesorët
-- Kosova: 1–2 ditë, falas
-- Shqipëri & Maqedoni e Veriut: 2–4 ditë, 15 €
-- BE / DACH: 4–7 ditë, 35 €
-
-Mbi 250 € dërgesa është **falas**.`,
-        `## Systems
-Every system is made to measure and installed by our own crews – in Kosovo, Albania, North Macedonia and the EU. In the USA we work with certified partners.
-
-- On-site survey: free
-- Manufacturing: 3–5 weeks
-- Installation: 1–3 days
-
-## Accessories
-- Kosovo: 1–2 days, free
-- Albania & North Macedonia: 2–4 days, €15
-- EU / DACH: 4–7 days, €35
-
-Delivery is **free** over €250.`,
-      ),
+      body: INFO_PAGES['pg-delivery'],
       published: true,
       showInFooter: true,
       updatedAt: at,
@@ -529,38 +481,7 @@ Delivery is **free** over €250.`,
       id: 'pg-terms',
       slug: 'terms',
       title: T('AGB', 'Kushtet e blerjes', 'Terms of sale'),
-      body: T(
-        `## Angebote
-Systeme werden nach Aufmaß angeboten. Das Angebot ist 30 Tage gültig.
-
-## Zahlung
-- 40 % Anzahlung bei Auftrag
-- 60 % nach Montage
-- Zubehör: Karte, Überweisung oder Nachnahme
-
-## Garantie
-Bis zu 5 Jahre auf Systeme und Sattler-Tuch, 2 Jahre auf Elektronik.`,
-        `## Ofertat
-Sistemet ofrohen pas matjes. Oferta vlen 30 ditë.
-
-## Pagesa
-- 40 % paradhënie me porosinë
-- 60 % pas montimit
-- Aksesorët: kartelë, transfertë ose para në dorëzim
-
-## Garancia
-Deri 5 vite për sistemet dhe shtofin Sattler, 2 vite për elektronikën.`,
-        `## Quotes
-Systems are quoted after the survey. Quotes are valid for 30 days.
-
-## Payment
-- 40% deposit on order
-- 60% after installation
-- Accessories: card, bank transfer or cash on delivery
-
-## Warranty
-Up to 5 years on systems and Sattler fabric, 2 years on electronics.`,
-      ),
+      body: INFO_PAGES['pg-terms'],
       published: true,
       showInFooter: true,
       updatedAt: at,
@@ -569,17 +490,7 @@ Up to 5 years on systems and Sattler fabric, 2 years on electronics.`,
       id: 'pg-returns',
       slug: 'returns',
       title: T('Rückgabe', 'Kthimet', 'Returns'),
-      body: T(
-        `Zubehör kann innerhalb von **14 Tagen** unbenutzt zurückgegeben werden. Maßgefertigte Systeme sind von der Rückgabe ausgeschlossen.
-
-Schreiben Sie an info@tersun.com – wir kümmern uns um alles.`,
-        `Aksesorët mund të kthehen brenda **14 ditëve** të papërdorur. Sistemet e prodhuara me masë nuk kthehen.
-
-Na shkruani në info@tersun.com – kujdesemi ne për gjithçka.`,
-        `Accessories can be returned unused within **14 days**. Made-to-measure systems cannot be returned.
-
-Write to info@tersun.com – we take care of the rest.`,
-      ),
+      body: INFO_PAGES['pg-returns'],
       published: true,
       showInFooter: true,
       updatedAt: at,
@@ -588,20 +499,7 @@ Write to info@tersun.com – we take care of the rest.`,
       id: 'pg-privacy',
       slug: 'privacy',
       title: T('Datenschutz', 'Privatësia', 'Privacy policy'),
-      body: T(
-        `Wir verwenden Ihre Daten nur, um Ihre Anfrage oder Bestellung zu bearbeiten. Keine Weitergabe an Dritte, außer an Zahlungs- und Versanddienstleister.
-
-## Ihre Rechte
-Auskunft, Berichtigung und Löschung jederzeit unter info@tersun.com.`,
-        `Të dhënat tuaja i përdorim vetëm për të përpunuar kërkesën ose porosinë. Nuk i ndajmë me palë të treta, përveç ofruesve të pagesave dhe dërgesave.
-
-## Të drejtat tuaja
-Informim, korrigjim dhe fshirje në çdo kohë në info@tersun.com.`,
-        `We only use your data to handle your enquiry or order. No sharing with third parties except payment and delivery providers.
-
-## Your rights
-Access, correction and deletion at any time via info@tersun.com.`,
-      ),
+      body: INFO_PAGES['pg-privacy'],
       published: true,
       showInFooter: true,
       updatedAt: at,
